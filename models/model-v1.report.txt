@@ -1,0 +1,63 @@
+AralAlert model v1 (RandomForest), trained 2026-12-11T09:25:58.039Z
+Dataset: synthetic-v1.csv, 2020 rows read, 20 duplicates removed, 1600 train / 400 test
+
+Grid search (5-fold stratified cross-validation, macro F1):
+  nEstimators=100 maxFeatures=0.5 maxDepth=8         0.816 ± 0.018
+  nEstimators=50 maxFeatures=0.5 maxDepth=8          0.815 ± 0.020
+  nEstimators=50 maxFeatures=0.5 maxDepth=12         0.815 ± 0.018
+  nEstimators=200 maxFeatures=0.5 maxDepth=8         0.815 ± 0.019
+  nEstimators=200 maxFeatures=0.5 maxDepth=12        0.815 ± 0.022
+  nEstimators=100 maxFeatures=0.5 maxDepth=12        0.813 ± 0.019
+  nEstimators=100 maxFeatures=0.8 maxDepth=8         0.811 ± 0.015
+  nEstimators=100 maxFeatures=0.8 maxDepth=12        0.810 ± 0.025
+  nEstimators=50 maxFeatures=0.8 maxDepth=8          0.809 ± 0.014
+  nEstimators=200 maxFeatures=0.8 maxDepth=8         0.809 ± 0.015
+  nEstimators=200 maxFeatures=0.8 maxDepth=12        0.808 ± 0.020
+  nEstimators=50 maxFeatures=0.8 maxDepth=12         0.804 ± 0.022
+Chosen: nEstimators=100 maxFeatures=0.5 maxDepth=8 (cross-validation macro F1 0.816 ± 0.018)
+At-Risk threshold: 0.5 (flag At-Risk when at least this share of trees vote At-Risk; chosen on cross-validation)
+  0.50: At-Risk recall 0.893, macro F1 0.816  <- chosen
+  0.45: At-Risk recall 0.895, macro F1 0.814
+  0.40: At-Risk recall 0.905, macro F1 0.811
+  0.35: At-Risk recall 0.917, macro F1 0.812
+  0.30: At-Risk recall 0.921, macro F1 0.806
+  0.25: At-Risk recall 0.938, macro F1 0.806
+
+Random Forest on the 20% test set:
+  Risk level   Precision   Recall      F1   Rows
+  Excellent        0.891    0.837   0.863     98
+  Good             0.699    0.692   0.696    104
+  Average          0.661    0.817   0.731     93
+  At-Risk          0.978    0.838   0.903    105
+  Accuracy 79.5%, macro F1 0.798
+
+Confusion matrix (rows are the true level):
+  true \ predicted    Excellen      Good   Average   At-Risk
+  Excellent                 82        16         0         0
+  Good                      10        72        22         0
+  Average                    0        15        76         2
+  At-Risk                    0         0        17        88
+
+Logistic Regression baseline on the same test set (At-Risk threshold 0.5, tuned the same way):
+  Risk level   Precision   Recall      F1   Rows
+  Excellent        0.859    0.867   0.863     98
+  Good             0.683    0.663   0.673    104
+  Average          0.660    0.753   0.704     93
+  At-Risk          0.957    0.857   0.905    105
+  Accuracy 78.5%, macro F1 0.786
+  Cross-validation macro F1 0.816 ± 0.019
+
+Feature importance (drop in macro F1 when the feature is shuffled):
+  prelim_grade         0.242 ± 0.021
+  midterm_grade        0.106 ± 0.005
+  prev_gwa             0.029 ± 0.011
+  quiz_avg             0.010 ± 0.007
+  attendance_rate      0.010 ± 0.008
+  activity_avg         0.006 ± 0.004
+  study_hours_week     0.001 ± 0.001
+  participation       -0.007 ± 0.002
+
+Quality targets:
+  Macro F1 >= 0.80: NOT met (0.798)
+  At-Risk recall >= 0.85: NOT met (0.838)
+  Beats the baseline: yes (macro F1 difference 0.012)
