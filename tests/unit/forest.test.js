@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { predictForest, trainForest, voteShares } from '../../src/ml/forest.js';
+import { decideClass, predictForest, trainForest, voteShares } from '../../src/ml/forest.js';
 import { createRng } from '../../src/ml/random.js';
 
 const rng = createRng(21);
@@ -60,5 +60,28 @@ describe('predictForest', () => {
   it('breaks a tied vote toward the riskier class', () => {
     const forest = { nClasses: 4, trees: [{ v: 3 }, { v: 1 }] };
     expect(predictForest(forest, [[0]])).toEqual([3]);
+  });
+});
+
+describe('decideClass', () => {
+  it('picks the most-voted class when the At-Risk share is below the threshold', () => {
+    expect(decideClass([0.1, 0.5, 0.1, 0.3], 0.35)).toBe(1);
+  });
+
+  it('flags At-Risk (the last class) once its share reaches the threshold', () => {
+    expect(decideClass([0.1, 0.45, 0.1, 0.35], 0.35)).toBe(3);
+  });
+
+  it('acts like a plain majority vote with the default threshold of 0.5', () => {
+    expect(decideClass([0.2, 0.4, 0.1, 0.3])).toBe(1);
+    expect(decideClass([0.1, 0.2, 0.2, 0.5])).toBe(3);
+  });
+});
+
+describe('predictForest with an At-Risk threshold', () => {
+  it('applies the threshold to every row', () => {
+    const forest = { nClasses: 4, trees: [{ v: 1 }, { v: 1 }, { v: 3 }] };
+    expect(predictForest(forest, [[0]])).toEqual([1]);
+    expect(predictForest(forest, [[0]], 0.3)).toEqual([3]);
   });
 });

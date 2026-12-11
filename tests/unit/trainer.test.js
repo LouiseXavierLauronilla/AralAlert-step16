@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { FEATURE_NAMES, RISK_LEVELS } from '../../src/ml/config.js';
+import { expandGrid, trainModel } from '../../src/ml/trainer.js';
+import { generateDataset } from '../../scripts/generate-dataset.js';
+
+const rows = generateDataset({ rows: 240, seed: 3 });
+const grid = { nEstimators: [5, 15], maxFeatures: [0.5], maxDepth: [3, 6] };
+const options = { grid, folds: 3, seed: 1, version: 4, datasetName: 'test.csv' };
+const bundle = trainModel(rows, options);
+
+describe('expandGrid', () => {
+  it('lists every combination of the settings', () => {
+    expect(expandGrid(grid)).toEqual([
+      { nEstimators: 5, maxFeatures: 0.5, maxDepth: 3 },
+      { nEstimators: 5, maxFeatures: 0.5, maxDepth: 6 },
+      { nEstimators: 15, maxFeatures: 0.5, maxDepth: 3 },
+      { nEstimators: 15, maxFeatures: 0.5, maxDepth: 6 },
+    ]);
+  });
+});
+
+describe('trainModel', () => {
+  it('labels the bundle with its format, version, features and risk levels', () => {
+    expect(bundle).toMatchObject({
+      format: 'aralalert-model',
+      formatVersion: 1,
+      version: 4,
+      algorithm: 'RandomForest',
+      features: FEATURE_NAMES,
+      labels: RISK_LEVELS,
+    });
+  });
+
+  it('removes duplicate rows and records the dataset size', () => {
+    const removed = rows.length - new Set(rows.map((r) => JSON.stringify(r))).size;
+    expect(bundle.dataset).toMatchObject({
+      name: 'test.csv',
+      rowsRead: rows.length,
+      duplicatesRemoved: removed,
+    });
+    expect(bundle.dataset.trainRows + bundle.dataset.testRows).toBe(rows.length - removed);
+  });
+
+  it('scores every grid combination with cross-validation and keeps the best', () => {
+    expect(bundle.gridSearch).toHaveLength(4);
+    const best = Math.max(...bundle.gridSearch.map((g) => g.cvMacroF1));
+    const winner = bundle.gridSearch.find((g) => g.cvMacroF1 === best);
+    expect(bundle.params).toEqual(winner.params);
+  });
+
+  it('reports test scores for the forest and the baseline', () => {
+    for (const result of [bundle.metrics.test, bundle.metrics.baseline.test]) {
+      expect(result.macroF1).toBeGreaterThan(0.4);
+      expect(Object.keys(result.perClass)).toEqual(RISK_LEVELS);
+      const total = result.confusionMatrix.flat().reduce((s, v) => s + v, 0);
+      expect(total).toBe(bundle.dataset.testRows);
+    }
+    expect(bundle.metrics.cv.folds).toHaveLength(3);
+  });
+
+  it('ranks the eight features by permutation importance', () => {
+    expect(bundle.featureImportance.map((f) => f.feature).sort()).toEqual(
+      [...FEATURE_NAMES].sort(),
+    );
+    const values = bundle.featureImportance.map((f) => f.importance);
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+  });
+
+  it('stores the average Good student for explaining predictions later', () => {
+    expect(Object.keys(bundle.referenceProfile)).toEqual(FEATURE_NAMES);
+    expect(bundle.referenceProfile.attendance_rate).toBeGreaterThan(70);
+  });
+
+  it('checks the results against the quality targets', () => {
+    expect(bundle.targets).toEqual({
+      macroF1: {
+        target: 0.8,
+        value: bundle.metrics.test.macroF1,
+        met: bundle.metrics.test.macroF1 >= 0.8,
+      },
+      atRiskRecall: {
+        target: 0.85,
+        value: bundle.metrics.test.perClass['At-Risk'].recall,
+        met: bundle.metrics.test.perClass['At-Risk'].recall >= 0.85,
+      },
+      beatsBaseline: {
+        value: bundle.metrics.test.macroF1 - bundle.metrics.baseline.test.macroF1,
+        met: bundle.metrics.test.macroF1 > bundle.metrics.baseline.test.macroF1,
+      },
+    });
+  });
+
+  it('tunes the At-Risk threshold on cross-validation, never on the test set', () => {
+    const { decision } = bundle;
+    expect(decision.tuning.map((t) => t.threshold)).toEqual([0.5, 0.45, 0.4, 0.35, 0.3, 0.25]);
+    const reaching = decision.tuning.find((t) => t.atRiskRecall >= 0.85);
+    expect(decision.atRiskThreshold).toBe(reaching ? reaching.threshold : 0.25);
+  });
+
+  it('gives the same model for the same seed', () => {
+    const again = trainModel(rows, options);
+    expect(again.forest).toEqual(bundle.forest);
+    expect(again.metrics).toEqual(bundle.metrics);
+  });
+
+  it('skips the grid search when given the best settings from an earlier run', () => {
+    const params = { nEstimators: 5, maxFeatures: 0.5, maxDepth: 3 };
+    const quick = trainModel(rows, { ...options, bestParams: params });
+    expect(quick.gridSearch).toEqual([]);
+    expect(quick.params).toEqual(params);
+  });
+
+  it('can be saved as JSON', () => {
+    expect(JSON.parse(JSON.stringify(bundle))).toEqual(bundle);
+  });
+});

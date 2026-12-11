@@ -42,6 +42,14 @@ export function argmaxRiskier(shares) {
   return best;
 }
 
-export function predictForest(forest, X) {
-  return voteShares(forest, X).map(argmaxRiskier);
+// At-Risk is the last (riskiest) class. A student is flagged At-Risk once that
+// share of the trees vote At-Risk, even when another level has more votes;
+// otherwise the most-voted level wins. With 0.5 this is a plain majority vote.
+export function decideClass(shares, atRiskThreshold = 0.5) {
+  const atRisk = shares.length - 1;
+  return shares[atRisk] >= atRiskThreshold ? atRisk : argmaxRiskier(shares);
+}
+
+export function predictForest(forest, X, atRiskThreshold = 0.5) {
+  return voteShares(forest, X).map((shares) => decideClass(shares, atRiskThreshold));
 }
