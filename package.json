@@ -18,7 +18,6 @@
     "generate-data": "node scripts/generate-dataset.js",
     "train": "node scripts/train.js",
     "validate-uci": "node scripts/validate-uci.js",
-    "seed": "node --env-file-if-exists=.env prisma/seed.js",
     "db:migrate": "prisma migrate dev"
   },
   "license": "UNLICENSED",

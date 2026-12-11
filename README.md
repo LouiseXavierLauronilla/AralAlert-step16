@@ -5,7 +5,7 @@ students on the 1.00–5.00 grading scale. The AI is a Random Forest model that 
 and that runs inside our own Node.js server: no external AI API and no chatbot.
 
 Final project for Applications Development and Emerging Technologies (Track A: Web Development +
-AI). The full user guide comes after v1.0; this README covers running the project.
+AI). The full user guide comes after v1.0; this README covers running the project and the model.
 
 ## Run it locally
 
@@ -24,13 +24,62 @@ Check that your database connection works with `npx prisma migrate status`.
 
 ## Commands
 
-| Command          | What it does                                                        |
-| ---------------- | ------------------------------------------------------------------- |
-| `npm run dev`    | Starts the server and restarts it when a file changes               |
-| `npm start`      | Starts the server the way Render does                               |
-| `npm test`       | Runs the unit and integration tests with coverage                   |
-| `npm run lint`   | Runs ESLint, Stylelint and html-validate                            |
-| `npm run format` | Formats the code with Prettier (CI fails if a file isn't formatted) |
+| Command                 | What it does                                                         |
+| ----------------------- | -------------------------------------------------------------------- |
+| `npm run dev`           | Starts the server and restarts it when a file changes                |
+| `npm start`             | Starts the server the way Render does                                |
+| `npm test`              | Runs the unit and integration tests with coverage                    |
+| `npm run lint`          | Runs ESLint, Stylelint and html-validate                             |
+| `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted)  |
+| `npm run generate-data` | Makes `data/synthetic-v1.csv` (2,000 synthetic students, fixed seed) |
+| `npm run train`         | Trains the model, prints the report, saves `models/model-v1.json`    |
+| `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)         |
+| `npm run db:migrate`    | Creates and applies a Prisma migration (from Phase 2)                |
+
+## The AI model
+
+AralAlert predicts each student's end-of-term risk level (Excellent, Good, Average or At-Risk) from
+eight values: attendance, weekly study hours, prelim grade, midterm grade (optional early in the
+term), quiz average, activity average, previous semester GWA and participation. Grade bands live in
+`src/ml/config.js`.
+
+Everything in `src/ml/` is our own code, with no AI library and no outside AI service:
+
+| File               | What it does                                                                   |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `tree.js`          | CART decision tree: picks the cut that lowers Gini impurity the most           |
+| `forest.js`        | Random Forest: bootstrap samples, random features per split, majority vote     |
+| `logistic.js`      | Softmax Logistic Regression, the baseline the forest has to beat               |
+| `preprocessing.js` | Duplicates, median fill, IQR outlier caps, standardization                     |
+| `metrics.js`       | Stratified split and k-fold, precision, recall, F1, confusion matrix           |
+| `importance.js`    | Permutation feature importance                                                 |
+| `trainer.js`       | The whole pipeline: cross-validated grid search, threshold tuning, test report |
+| `predictor.js`     | Loads a model file and predicts one student                                    |
+
+`npm run train` runs 5-fold cross-validation over 12 forest settings (about a minute and a half),
+then scores the chosen forest and the baseline on a 20% test set that training never sees. Add
+`-- --reuse models/model-v1.json` to skip the grid search and reuse that model's settings. The
+server loads `models/model-v1.json` at startup and refuses to start without it.
+
+Results for model v1 (full report in `models/model-v1.report.txt`):
+
+| Score                             | Random Forest | Baseline | Target |
+| --------------------------------- | ------------- | -------- | ------ |
+| Macro F1, 5-fold cross-validation | 0.816 ± 0.018 | 0.816    |        |
+| Macro F1, test set                | 0.798         | 0.786    | 0.80   |
+| At-Risk recall, test set          | 0.838         | 0.857    | 0.85   |
+| At-Risk recall, cross-validation  | 0.893         |          | 0.85   |
+
+The test scores are just under the targets while cross-validation is above them. The test set has
+105 At-Risk students, so the 0.012 recall gap is about one student. We did not retune on the test
+set to close it, since that would make the test score meaningless. Prelim and midterm grades are by
+far the strongest signals. The forest beats the baseline on macro F1 by only 0.012, and the
+baseline has slightly higher At-Risk recall on the test set; we report both as they are.
+
+**UCI cross-check.** Download "Student Performance" from
+[UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put
+`student-mat.csv` in `data/uci/`, and run `npm run validate-uci`. The mapping is explained at the
+top of `scripts/validate-uci.js`.
 
 ## How we work
 
