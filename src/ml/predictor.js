@@ -33,8 +33,16 @@ function toInputRow(record) {
       imputedFields.push(feature.name);
       return null;
     }
-    const value = Number(raw);
-    if (!Number.isFinite(value)) throw new Error(`${feature.name} must be a number.`);
+    const value = typeof raw === 'string' ? Number(raw.trim()) : raw;
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error(`${feature.name} must be a number.`);
+    }
+    if (value < feature.min || value > feature.max) {
+      throw new Error(`${feature.name} must be from ${feature.min} to ${feature.max}.`);
+    }
+    if (feature.integer && !Number.isInteger(value)) {
+      throw new Error(`${feature.name} must be a whole number.`);
+    }
     return value;
   });
   return { row, imputedFields };

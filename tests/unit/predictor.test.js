@@ -90,6 +90,37 @@ describe('predict', () => {
     expect(() => model.predict({ ...strong, prelim_grade: null })).toThrow(/prelim_grade/);
   });
 
+  it.each([
+    ['attendance_rate', 101],
+    ['attendance_rate', -1],
+    ['prelim_grade', 0.5],
+    ['prelim_grade', 5.5],
+    ['study_hours_week', 41],
+    ['participation', 11],
+    ['midterm_grade', 6],
+  ])('refuses %s = %s because it is outside the allowed range', (name, value) => {
+    expect(() => model.predict({ ...strong, [name]: value })).toThrow(new RegExp(name));
+  });
+
+  it('refuses a participation score that is not a whole number', () => {
+    expect(() => model.predict({ ...strong, participation: 7.5 })).toThrow(/participation/);
+  });
+
+  it('refuses Infinity and NaN', () => {
+    expect(() => model.predict({ ...strong, quiz_avg: Infinity })).toThrow(/quiz_avg/);
+    expect(() => model.predict({ ...strong, quiz_avg: Number.NaN })).toThrow(/quiz_avg/);
+  });
+
+  it('accepts numbers sent as text, as a form would send them', () => {
+    expect(model.predict({ ...strong, quiz_avg: '96' })).toEqual(model.predict(strong));
+  });
+
+  it('accepts values exactly on the range limits', () => {
+    expect(() =>
+      model.predict({ ...strong, attendance_rate: 100, prelim_grade: 1, participation: 10 }),
+    ).not.toThrow();
+  });
+
   it('refuses a value that is not a number', () => {
     expect(() => model.predict({ ...strong, quiz_avg: 'high' })).toThrow(/quiz_avg/);
   });
