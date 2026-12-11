@@ -1,0 +1,50 @@
+/* Shared pieces used across pages: buttons and notice pages. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--pen);
+  border-radius: var(--radius);
+  background: var(--pen);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--pen-dark);
+  background: var(--pen-dark);
+  color: #fff;
+}
+
+.button--quiet {
+  background: transparent;
+  color: var(--pen);
+}
+
+.button--quiet:hover {
+  background: var(--paper-ruled);
+  color: var(--pen-dark);
+}
+
+.notice {
+  padding-block: var(--space-7);
+}
+
+.notice h1 {
+  font-size: var(--text-2xl);
+}
+
+.notice p {
+  margin-top: var(--space-3);
+  color: var(--ink-soft);
+}
+
+.notice .button {
+  margin-top: var(--space-5);
+}

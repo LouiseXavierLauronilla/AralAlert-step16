@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AralAlert: early warning for college advisers</title>
+    <meta
+      name="description"
+      content="AralAlert predicts which college students are likely to finish above 3.00, using prelim and midterm grades, attendance and class scores."
+    />
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/pages/home.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="/">
+          <span class="wordmark-mark" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          AralAlert
+        </a>
+        <a class="button button--quiet" href="/login">Sign in</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <h1 id="hero-title">See who is falling behind at prelims, not after finals.</h1>
+        <p class="hero-lede">
+          AralAlert looks at each student's prelim and midterm grades, attendance, quizzes and
+          activities, then estimates where their final grade will land on the 1.00 to 5.00 scale.
+          Advisers see who needs help, why, and what to try first.
+        </p>
+        <div class="hero-actions">
+          <a class="button" href="/login">Sign in</a>
+          <a class="button button--quiet" href="#how">How the prediction works</a>
+        </div>
+      </section>
+
+      <figure class="scale" aria-labelledby="scale-caption">
+        <ol class="scale-bands">
+          <li class="band band--excellent">
+            <span class="band-range">1.00–1.50</span>
+            <span class="band-name">Excellent</span>
+            <span class="band-meaning">On track for honors</span>
+          </li>
+          <li class="band band--good">
+            <span class="band-range">1.75–2.25</span>
+            <span class="band-name">Good</span>
+            <span class="band-meaning">Doing well</span>
+          </li>
+          <li class="band band--average">
+            <span class="band-range">2.50–3.00</span>
+            <span class="band-name">Average</span>
+            <span class="band-meaning">Passing, but close to the line</span>
+          </li>
+          <li class="band band--at-risk">
+            <span class="passing-line"><span>3.00 passing line</span></span>
+            <span class="band-range">Above 3.00</span>
+            <span class="band-name">At-Risk</span>
+            <span class="band-meaning">Likely to fail; needs help now</span>
+          </li>
+        </ol>
+        <figcaption id="scale-caption">
+          The four risk levels on the Philippine college grading scale. 1.00 is the highest grade
+          and 3.00 is the lowest passing grade.
+        </figcaption>
+      </figure>
+
+      <section class="roles" aria-labelledby="roles-title">
+        <h2 id="roles-title">Who uses it</h2>
+        <dl>
+          <div>
+            <dt>Advisers</dt>
+            <dd>
+              Enter term records for your sections, see each student's risk level with the three
+              reasons behind it, and keep track of the follow-ups you've done.
+            </dd>
+          </div>
+          <div>
+            <dt>Students</dt>
+            <dd>
+              See your own projection and try the what-if simulator: how does your risk change if
+              your attendance or quiz average goes up?
+            </dd>
+          </div>
+          <div>
+            <dt>Admins</dt>
+            <dd>
+              Manage accounts, terms and sections, and retrain the model when a new school year's
+              data comes in.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="how" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How the prediction works</h2>
+        <div>
+          <p>
+            AralAlert uses a Random Forest: many decision trees, each trained on a different sample
+            of past term records, that vote on a student's risk level. The share of votes becomes
+            the probability shown for each level.
+          </p>
+          <p>
+            The model was trained by our team and runs inside AralAlert's own server. Student data
+            is never sent to an outside AI service, and there is no chatbot.
+          </p>
+          <p>
+            Every prediction lists the three factors that pushed it the most, such as low attendance
+            or a weak prelim grade, so advisers can see why a student was flagged and not only that
+            they were.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>AralAlert is a final project for Applications Development and Emerging Technologies.</p>
+        <p>
+          The demo uses synthetic students only. We collect only the data the model needs, as
+          required by the Data Privacy Act of 2012 (RA 10173).
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
