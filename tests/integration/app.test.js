@@ -55,6 +55,26 @@ describe('API errors', () => {
   });
 });
 
+describe('bad request bodies', () => {
+  it('answers malformed JSON with a 400 in the standard error shape', async () => {
+    const res = await request(app)
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send('{"oops":');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('BAD_JSON');
+  });
+
+  it('refuses a JSON body over 100 KB', async () => {
+    const res = await request(app)
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ text: 'x'.repeat(120 * 1024) }));
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe('TOO_LARGE');
+  });
+});
+
 describe('security headers', () => {
   it('sends a Content Security Policy that only allows our own scripts', async () => {
     const res = await request(app).get('/');
