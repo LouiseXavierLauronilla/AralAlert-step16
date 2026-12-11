@@ -33,6 +33,7 @@ Check that your database connection works with `npx prisma migrate status`.
 | `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted)  |
 | `npm run generate-data` | Makes `data/synthetic-v1.csv` (2,000 synthetic students, fixed seed) |
 | `npm run train`         | Trains the model, prints the report, saves `models/model-v1.json`    |
+| `npm run predict`       | Predicts one student from the command line (see "Try the model")     |
 | `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)         |
 | `npm run db:migrate`    | Creates and applies a Prisma migration (from Phase 2)                |
 
@@ -80,6 +81,21 @@ baseline has slightly higher At-Risk recall on the test set; we report both as t
 [UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put
 `student-mat.csv` in `data/uci/`, and run `npm run validate-uci`. The mapping is explained at the
 top of `scripts/validate-uci.js`.
+
+## Try the model
+
+No login or database is needed. Give the model one student's numbers and it prints the risk level
+and a probability for each level:
+
+```bash
+npm run predict -- --example weak
+npm run predict -- --example strong --attendance_rate 70
+npm run predict -- --example no-midterm
+```
+
+Change any of the eight values with a flag (`--attendance_rate`, `--study_hours_week`,
+`--prelim_grade`, `--midterm_grade`, `--quiz_avg`, `--activity_avg`, `--prev_gwa`,
+`--participation`). Use `--midterm_grade none` for a student who has not had midterms yet.
 
 ## How we work
 

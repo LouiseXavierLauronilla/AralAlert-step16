@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "generate-data": "node scripts/generate-dataset.js",
     "train": "node scripts/train.js",
+    "predict": "node scripts/predict.js",
     "validate-uci": "node scripts/validate-uci.js",
     "db:migrate": "prisma migrate dev"
   },
