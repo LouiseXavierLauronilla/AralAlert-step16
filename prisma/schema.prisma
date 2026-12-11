@@ -1,0 +1,11 @@
+// AralAlert database schema. Tables from plan Section 8 arrive in Phase 2
+// (task 2.1) through Prisma Migrate; never edit tables by hand.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
