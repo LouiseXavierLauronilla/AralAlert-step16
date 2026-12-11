@@ -13,8 +13,8 @@ You need Node.js 24 LTS (22.22 or newer also works), Git, and a connection strin
 Neon dev branch (ask Leo; never post it in the repo or the GC).
 
 ```bash
-git clone https://github.com/leonardmori123-lang/aralalert.git
-cd aralalert
+git clone https://github.com/leonardmori123-lang/AralAlert-FinalProject.git
+cd AralAlert-FinalProject
 npm install
 cp .env.example .env    # then put your Neon dev branch URL in DATABASE_URL
 npm run dev             # http://localhost:3000
