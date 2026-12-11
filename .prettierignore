@@ -1,0 +1,7 @@
+node_modules/
+coverage/
+public/vendor/
+public/fonts/
+data/
+models/
+package-lock.json
