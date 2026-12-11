@@ -9,8 +9,18 @@ export const LABEL_COLUMN = 'risk_level';
 export const RISK_BANDS = [
   { level: 'Excellent', maxGrade: 1.5, range: '1.00–1.50', meaning: 'On track for honors' },
   { level: 'Good', maxGrade: 2.25, range: '1.75–2.25', meaning: 'Doing well' },
-  { level: 'Average', maxGrade: 3.0, range: '2.50–3.00', meaning: 'Passing, but close to the line' },
-  { level: 'At-Risk', maxGrade: 5.0, range: 'Above 3.00', meaning: 'Likely to fail; needs help now' },
+  {
+    level: 'Average',
+    maxGrade: 3.0,
+    range: '2.50–3.00',
+    meaning: 'Passing, but close to the line',
+  },
+  {
+    level: 'At-Risk',
+    maxGrade: 5.0,
+    range: 'Above 3.00',
+    meaning: 'Likely to fail; needs help now',
+  },
 ];
 
 export const PASSING_GRADE = 3.0;
@@ -18,14 +28,58 @@ const GRADE_STEP = 0.25;
 
 // higherIsBetter tells the explain step which direction is "bad" for a student.
 export const FEATURES = [
-  { name: 'attendance_rate', label: 'Attendance', unit: '%', min: 0, max: 100, higherIsBetter: true },
-  { name: 'study_hours_week', label: 'Study hours per week', unit: 'h', min: 0, max: 40, higherIsBetter: true },
+  {
+    name: 'attendance_rate',
+    label: 'Attendance',
+    unit: '%',
+    min: 0,
+    max: 100,
+    higherIsBetter: true,
+  },
+  {
+    name: 'study_hours_week',
+    label: 'Study hours per week',
+    unit: 'h',
+    min: 0,
+    max: 40,
+    higherIsBetter: true,
+  },
   { name: 'prelim_grade', label: 'Prelim grade', unit: '', min: 1, max: 5, higherIsBetter: false },
-  { name: 'midterm_grade', label: 'Midterm grade', unit: '', min: 1, max: 5, higherIsBetter: false, optional: true },
+  {
+    name: 'midterm_grade',
+    label: 'Midterm grade',
+    unit: '',
+    min: 1,
+    max: 5,
+    higherIsBetter: false,
+    optional: true,
+  },
   { name: 'quiz_avg', label: 'Quiz average', unit: '%', min: 0, max: 100, higherIsBetter: true },
-  { name: 'activity_avg', label: 'Activity average', unit: '%', min: 0, max: 100, higherIsBetter: true },
-  { name: 'prev_gwa', label: 'Previous semester GWA', unit: '', min: 1, max: 5, higherIsBetter: false },
-  { name: 'participation', label: 'Participation', unit: '/10', min: 1, max: 10, higherIsBetter: true, integer: true },
+  {
+    name: 'activity_avg',
+    label: 'Activity average',
+    unit: '%',
+    min: 0,
+    max: 100,
+    higherIsBetter: true,
+  },
+  {
+    name: 'prev_gwa',
+    label: 'Previous semester GWA',
+    unit: '',
+    min: 1,
+    max: 5,
+    higherIsBetter: false,
+  },
+  {
+    name: 'participation',
+    label: 'Participation',
+    unit: '/10',
+    min: 1,
+    max: 10,
+    higherIsBetter: true,
+    integer: true,
+  },
 ];
 
 export const FEATURE_NAMES = FEATURES.map((f) => f.name);
