@@ -22,6 +22,7 @@ function report(summary, adminEmail) {
     line('term', `2026-2027 1st semester, ${made(summary.term)}`),
     line('sections', `${summary.sections} created`),
     line('students', `${summary.students} created`),
+    line('predictions', `${summary.predictions} scored`),
     line('model', `version 1 ${made(summary.model)}`),
   ];
   if (summary.admin === 'created') {

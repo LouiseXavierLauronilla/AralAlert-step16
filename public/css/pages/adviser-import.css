@@ -1,0 +1,102 @@
+/* Adviser import: the upload form and what comes back. */
+
+.import-form {
+  max-width: 40rem;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.field-pair + .field {
+  margin-top: var(--space-4);
+}
+
+.field-pair .field + .field {
+  margin-top: 0;
+}
+
+.result {
+  max-width: 48rem;
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 2px solid var(--ink);
+}
+
+.result h2 {
+  font-size: var(--text-lg);
+}
+
+.result p {
+  margin-top: var(--space-2);
+}
+
+.result-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-counts li {
+  display: grid;
+}
+
+.result-counts strong {
+  font-size: var(--text-xl);
+  line-height: 1.1;
+}
+
+.result-counts span {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.result-counts .count--at-risk strong {
+  color: var(--risk-at-risk);
+}
+
+.result--error h2 {
+  color: var(--alert);
+}
+
+.problem-list {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+}
+
+.problem-list th,
+.problem-list td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+
+.problem-list th {
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.problem-list td:first-child {
+  white-space: nowrap;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+@media (width >= 40rem) {
+  .field-pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}

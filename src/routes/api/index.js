@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { csrfProtection, ensureCsrfToken } from '../../auth/csrf.js';
+import { requireLogin, requireRole } from '../../auth/guards.js';
 import { createAdminRouter } from './admin/index.js';
+import { createAdviserRouter } from './adviser/index.js';
 import { createAuthRouter } from './auth.js';
+import { createModelReportRouter } from './model-report.js';
 
 // modelInfo() returns { version } for the active model, or null if none is loaded.
 export function createApiRouter({ modelInfo, ...auth }) {
@@ -20,6 +23,13 @@ export function createApiRouter({ modelInfo, ...auth }) {
 
   router.use(createAuthRouter(auth));
   router.use('/admin', createAdminRouter(auth));
+  router.use('/adviser', createAdviserRouter(auth));
+  router.use(
+    '/model',
+    requireLogin(auth.users),
+    requireRole('admin', 'adviser'),
+    createModelReportRouter(auth),
+  );
 
   return router;
 }

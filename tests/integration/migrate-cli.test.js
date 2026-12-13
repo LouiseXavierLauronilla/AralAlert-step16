@@ -1,6 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ROOT_DIR } from '../../src/paths.js';
 import { TEST_SCHEMA, createTestPool, hasTestDb, testDatabaseUrl } from '../helpers/db.js';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/migrate.js', import.meta.url));
@@ -48,10 +51,15 @@ describe.skipIf(!hasTestDb)('npm run db:migrate against PostgreSQL', () => {
   it('applies the migrations once and says there is nothing to do the second time', async () => {
     const first = runMigrate({ DATABASE_URL: url });
     expect(first.status, first.stderr).toBe(0);
-    expect(first.stdout).toMatch(/Applied 1 of 1 migration/);
+    const files = readdirSync(path.join(ROOT_DIR, 'db', 'migrations'))
+      .filter((name) => name.endsWith('.sql'))
+      .sort();
+    expect(first.stdout).toMatch(
+      new RegExp(`Applied ${files.length} of ${files.length} migration`),
+    );
 
     const { rows } = await pool.query('SELECT name FROM schema_migrations');
-    expect(rows).toEqual([{ name: '0001_init.sql' }]);
+    expect(rows.map((r) => r.name).sort()).toEqual(files);
 
     const second = runMigrate({ DATABASE_URL: url });
     expect(second.status, second.stderr).toBe(0);

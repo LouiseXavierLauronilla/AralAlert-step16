@@ -26,6 +26,9 @@ export const PAGES = [
   { path: '/admin/dashboard', file: 'admin/dashboard.html', roles: ['admin'] },
   { path: '/admin/users', file: 'admin/users.html', roles: ['admin'] },
   { path: '/adviser/dashboard', file: 'adviser/dashboard.html', roles: ['adviser'] },
+  { path: '/adviser/import', file: 'adviser/import.html', roles: ['adviser'] },
+  { path: '/adviser/students/:id', file: 'adviser/student.html', roles: ['adviser'] },
+  { path: '/model-report', file: 'model-report.html', roles: ['admin', 'adviser'] },
   { path: '/student/status', file: 'student/status.html', roles: ['student'] },
 ];
 

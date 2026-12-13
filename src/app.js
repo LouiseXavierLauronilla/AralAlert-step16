@@ -11,6 +11,8 @@ import { PUBLIC_DIR } from './paths.js';
 import { createApiRouter } from './routes/api/index.js';
 import { createPagesRouter } from './routes/pages.js';
 import { createAuditService } from './services/audit.js';
+import { createClassImportService } from './services/class-import.js';
+import { createModelService } from './services/models.js';
 import { createUsersService } from './services/users.js';
 
 const ASSET_DIRS = ['css', 'js', 'img', 'fonts', 'vendor'];
@@ -35,6 +37,8 @@ export function createApp({
 
   const users = createUsersService(pool);
   const audit = createAuditService(pool);
+  const models = createModelService(pool);
+  const classImport = createClassImportService({ pool, models, audit });
   const passwords = createPasswordService({ cost: bcryptCost });
 
   const app = express();
@@ -60,6 +64,8 @@ export function createApp({
       },
     }),
   );
+  // A class file is bigger than any other request, so the import route gets its own limit.
+  app.use('/api/adviser/import', express.json({ limit: '1mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   for (const dir of ASSET_DIRS) {
@@ -73,6 +79,9 @@ export function createApp({
     '/api',
     createApiRouter({
       modelInfo,
+      pool,
+      models,
+      classImport,
       users,
       passwords,
       audit,

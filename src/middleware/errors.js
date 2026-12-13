@@ -3,11 +3,13 @@
 import { PUBLIC_DIR } from '../paths.js';
 
 export class AppError extends Error {
-  constructor(status, code, message, fields = {}) {
+  // details: extra data for the page, such as the list of bad CSV rows.
+  constructor(status, code, message, fields = {}, details = undefined) {
     super(message);
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 }
 
@@ -36,7 +38,12 @@ export function errorHandler(err, req, res, next) {
 
   if (req.originalUrl.startsWith('/api/') || req.originalUrl === '/api') {
     res.status(appError.status).json({
-      error: { code: appError.code, message: appError.message, fields: appError.fields },
+      error: {
+        code: appError.code,
+        message: appError.message,
+        fields: appError.fields,
+        ...(appError.details === undefined ? {} : { details: appError.details }),
+      },
     });
     return;
   }

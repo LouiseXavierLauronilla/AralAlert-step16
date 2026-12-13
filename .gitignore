@@ -10,3 +10,6 @@ Thumbs.db
 *.dump
 *.sql.gz
 .superpowers/
+
+# Real class records, if we are ever given any, stay on this computer and out of GitHub.
+private-data/

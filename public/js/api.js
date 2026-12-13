@@ -3,11 +3,12 @@
 // would otherwise repeat: signed out (401) and "choose a new password" (403).
 
 export class ApiError extends Error {
-  constructor(status, { code = 'UNKNOWN', message, fields = {} } = {}) {
+  constructor(status, { code = 'UNKNOWN', message, fields = {}, details } = {}) {
     super(message || 'Something went wrong. Try again.');
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details; // extra data some errors carry, such as the bad CSV rows
   }
 }
 

@@ -15,6 +15,10 @@ import { checkPasswordRules, createPasswordService } from './auth/passwords.js';
 import { withTransaction } from './db.js';
 import { FEATURE_NAMES, LABEL_COLUMN, RISK_LEVELS } from './ml/config.js';
 import { createRng, shuffle } from './ml/random.js';
+import { loadModel } from './ml/predictor.js';
+import { storeModel } from './services/models.js';
+import { storePredictions } from './services/predictions.js';
+import { scoreRecord } from './services/scoring.js';
 import { ROOT_DIR } from './paths.js';
 
 export const DEFAULT_ADMIN_EMAIL = 'admin@aralalert.test';
@@ -38,13 +42,13 @@ const SECTIONS = [
 // Each class has a few high achievers, a large middle, and some who need help.
 const RISK_MIX = { Excellent: 12, Good: 28, Average: 24, 'At-Risk': 16 };
 
-const FIRST_NAMES =
+export const FIRST_NAMES =
   `Maria Jose Ana Mark Angelica Paolo Kristine Miguel Jasmine Carlo Bianca Nicole Rafael Danica
 Joshua Hannah Gabriel Patricia Christian Camille Daniel Sofia Vincent Isabel Adrian Katrina Francis Leah Ramon
 Therese Dennis Michelle Albert Jocelyn Emmanuel Rhea Kenneth Lorraine Jericho Trisha Ian Marielle Joel Bea`.split(
     /\s+/,
   );
-const LAST_NAMES = [
+export const LAST_NAMES = [
   'Santos',
   'Reyes',
   'Garcia',
@@ -184,8 +188,13 @@ export async function seed(
       term: 'exists',
       sections: 0,
       students: 0,
+      predictions: 0,
       model: 'exists',
     };
+
+    // ---- model version 1 (stored first: the demo students are scored with it)
+    const stored = await storeModel(db, bundle);
+    if (stored.created) summary.model = 'created';
 
     // ---- accounts
     const adminExists =
@@ -300,30 +309,27 @@ export async function seed(
           termId,
         ],
       );
-    }
 
-    // ---- model version 1
-    const modelInsert = await db.query(
-      `INSERT INTO model_versions (version, algorithm, params, metrics, feature_importance, confusion_matrix,
-         dataset_name, dataset_checksum, n_rows, model_json, preprocess_json, is_active)
-       SELECT $1::int, $2::text, $3::jsonb, $4::jsonb, $5::jsonb, $6::jsonb, $7::text, $8::text, $9::int,
-              $10::jsonb, $11::jsonb, NOT EXISTS (SELECT 1 FROM model_versions WHERE is_active)
-       ON CONFLICT (version) DO NOTHING`,
-      [
-        bundle.version,
-        bundle.algorithm,
-        JSON.stringify(bundle.params),
-        JSON.stringify(bundle.metrics),
-        JSON.stringify(bundle.featureImportance),
-        JSON.stringify(bundle.metrics.test.confusionMatrix),
-        bundle.dataset.name,
-        bundle.dataset.checksum,
-        bundle.dataset.trainRows + bundle.dataset.testRows,
-        JSON.stringify(bundle),
-        JSON.stringify(bundle.preprocess),
-      ],
-    );
-    if (modelInsert.rowCount > 0) summary.model = 'created';
+      // Every demo record gets a scored prediction, so the worklist has something to show.
+      const model = loadModel(bundle);
+      const unscored = await db.query(
+        `SELECT r.id AS record_id, r.student_id, ${FEATURE_NAMES.map((n) => `r.${n}`).join(', ')}
+         FROM student_records r
+         WHERE r.term_id = $1 AND r.student_id = ANY($2::int[])
+           AND NOT EXISTS (SELECT 1 FROM predictions p WHERE p.record_id = r.id)
+         ORDER BY r.id`,
+        [termId, [...idByNo.values()]],
+      );
+      summary.predictions = await storePredictions(
+        db,
+        unscored.rows.map((row) => ({
+          studentId: row.student_id,
+          recordId: row.record_id,
+          scored: scoreRecord(model, row),
+        })),
+        { modelVersionId: stored.id },
+      );
+    }
 
     return summary;
   });
