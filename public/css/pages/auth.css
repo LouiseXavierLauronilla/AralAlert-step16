@@ -1,0 +1,23 @@
+/* Sign in and change password: one narrow column. */
+
+.auth {
+  max-width: 28rem;
+  padding-block: var(--space-7);
+}
+
+.auth h1 {
+  font-size: var(--text-2xl);
+}
+
+.auth-lede {
+  margin-block: var(--space-3) var(--space-5);
+  color: var(--ink-soft);
+}
+
+.auth-aside {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}

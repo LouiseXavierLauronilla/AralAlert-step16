@@ -1,4 +1,4 @@
-/* Shared pieces used across pages: buttons and notice pages. */
+/* Shared pieces used across pages: buttons, forms, dialogs and notice pages. */
 
 .button {
   display: inline-flex;
@@ -47,4 +47,161 @@
 
 .notice .button {
   margin-top: var(--space-5);
+}
+
+.button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+/* Forms: label above, large target, error under the field. */
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field + .field {
+  margin-top: var(--space-4);
+}
+
+.field label {
+  font-weight: 700;
+}
+
+.field-hint {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--alert);
+  background: var(--alert-wash);
+}
+
+.field-error {
+  color: var(--alert);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.form-error {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--alert);
+  background: var(--alert-wash);
+  font-weight: 700;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.checkbox input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--pen);
+}
+
+/* Messages after an action, read out by screen readers. */
+.status-line {
+  min-height: 1.5rem;
+  margin-bottom: var(--space-3);
+  font-weight: 700;
+}
+
+.status-line[data-kind='error'] {
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--alert);
+  background: var(--alert-wash);
+  color: var(--alert);
+}
+
+/* On or off is shown by the shape and the word, not by color alone. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.badge::before {
+  content: '';
+  width: 0.7em;
+  height: 0.7em;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.badge--off {
+  color: var(--ink-soft);
+}
+
+.badge--off::before {
+  border-color: var(--ink-soft);
+  background: transparent;
+}
+
+dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: var(--space-5);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(26 34 56 / 55%);
+}
+
+dialog h2 {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xl);
+}
+
+dialog .dialog-text + .dialog-text {
+  margin-top: var(--space-3);
+}
+
+/* Monospace so 2 and Z, or 5 and S, cannot be mixed up when read out. */
+.temp-password {
+  margin-block: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 2px dashed var(--ink-soft);
+  background: var(--paper-ruled);
+  font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+  font-size: var(--text-xl);
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: all;
 }

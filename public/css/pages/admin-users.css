@@ -1,0 +1,117 @@
+/* Admin users: search, role filter and the list of accounts. */
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.filters .field + .field {
+  margin-top: 0;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.data-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+/* Ruled-paper rows. */
+.data-table tbody tr:nth-child(even) {
+  background: var(--paper-ruled);
+}
+
+.cell-name {
+  font-weight: 700;
+}
+
+.cell-sub {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.empty-state {
+  padding: var(--space-6) 0;
+  color: var(--ink-soft);
+}
+
+.empty-state p + p,
+.empty-state p + .button {
+  margin-top: var(--space-3);
+}
+
+@media (width >= 40rem) {
+  .filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+/* Phone: each account becomes a short stack of label and value. */
+@media (width < 48rem) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+  }
+
+  .data-table tr {
+    padding-block: var(--space-3);
+    border-bottom: 2px solid var(--rule);
+  }
+
+  .data-table td {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 0;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .data-table td.cell-name {
+    display: block;
+    padding-bottom: var(--space-2);
+    font-size: var(--text-lg);
+  }
+
+  .data-table td.cell-name::before {
+    content: none;
+  }
+}

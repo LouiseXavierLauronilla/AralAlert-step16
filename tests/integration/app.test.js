@@ -87,3 +87,10 @@ describe('security headers', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });
+
+describe('createApp in production', () => {
+  it('refuses to start without a database pool or a session secret', () => {
+    expect(() => createApp({ isProduction: true, sessionSecret: 's' })).toThrow(/database pool/);
+    expect(() => createApp({ isProduction: true, pool: {} })).toThrow(/session secret/);
+  });
+});

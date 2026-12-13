@@ -10,8 +10,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      # Placeholder so Prisma can read the schema; no test touches a database yet.
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      # Throwaway database that only exists for this run.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aralalert_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: aralalert_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,8 +32,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx prisma validate
-      - run: npx prisma generate
       - run: npm run lint
       - run: npm run format:check
       - run: npm test

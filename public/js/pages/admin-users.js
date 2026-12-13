@@ -1,0 +1,309 @@
+// Admin > Users: list, search, create, edit, deactivate, reset password.
+
+import { api } from '../api.js';
+import { initLayout } from '../layout.js';
+import { announce, clear, clearFormErrors, el, readForm, showFormErrors, withBusy } from '../ui.js';
+
+const ROLE_LABELS = { admin: 'Admin', adviser: 'Adviser', student: 'Student' };
+const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+const SEARCH_DELAY_MS = 250;
+
+const me = await initLayout();
+
+const byId = (id) => document.getElementById(id);
+const listArea = byId('list-area');
+const searchInput = byId('q');
+const roleFilter = byId('role-filter');
+
+const userDialog = byId('user-dialog');
+const userForm = byId('user-form');
+const userSave = byId('user-save');
+
+const confirmDialog = byId('confirm-dialog');
+const passwordDialog = byId('password-dialog');
+
+let editing = null; // the user being edited, or null when creating
+let latestLoad = 0; // lets a slow older search be ignored when a newer one finished
+
+// ---- list ----------------------------------------------------------------
+
+async function loadUsers() {
+  const thisLoad = ++latestLoad;
+  const params = new URLSearchParams();
+  if (searchInput.value.trim()) params.set('q', searchInput.value.trim());
+  if (roleFilter.value) params.set('role', roleFilter.value);
+
+  try {
+    const { users } = await api.get(`/api/admin/users?${params}`);
+    if (thisLoad === latestLoad) renderUsers(users);
+  } catch (error) {
+    if (thisLoad !== latestLoad) return;
+    clear(listArea);
+    listArea.append(
+      el(
+        'div',
+        { class: 'empty-state' },
+        el('p', { text: `The user list could not be loaded. ${error.message}` }),
+        el('button', { type: 'button', class: 'button', text: 'Try again', onclick: loadUsers }),
+      ),
+    );
+  }
+}
+
+function filtersAreOn() {
+  return Boolean(searchInput.value.trim() || roleFilter.value);
+}
+
+function emptyState() {
+  if (filtersAreOn()) {
+    return el(
+      'div',
+      { class: 'empty-state' },
+      el('p', { text: 'No users match these filters.' }),
+      el('button', {
+        type: 'button',
+        class: 'button button--quiet',
+        text: 'Clear filters',
+        onclick: () => {
+          searchInput.value = '';
+          roleFilter.value = '';
+          loadUsers();
+        },
+      }),
+    );
+  }
+  return el(
+    'div',
+    { class: 'empty-state' },
+    el('p', { text: 'There are no users yet.' }),
+    el('button', {
+      type: 'button',
+      class: 'button',
+      text: 'New user',
+      onclick: () => openUserDialog(null),
+    }),
+  );
+}
+
+function actionButton(label, person, onclick) {
+  return el('button', {
+    type: 'button',
+    class: 'button button--quiet button--small',
+    'aria-label': `${label} ${person}`,
+    text: label,
+    onclick,
+  });
+}
+
+function userRow(user) {
+  const isMe = user.id === me.id;
+  const actions = [actionButton('Edit', user.fullName, () => openUserDialog(user))];
+  if (!isMe) {
+    actions.push(
+      actionButton(user.isActive ? 'Deactivate' : 'Reactivate', user.fullName, () =>
+        toggleActive(user),
+      ),
+      actionButton('Reset password', user.fullName, () => resetPassword(user)),
+    );
+  }
+
+  return el(
+    'tr',
+    {},
+    el(
+      'td',
+      { class: 'cell-name' },
+      el('span', { text: user.fullName }),
+      isMe && el('span', { class: 'cell-sub', text: ' (you)' }),
+      el('div', { class: 'cell-sub', text: user.email }),
+    ),
+    el('td', { 'data-label': 'Role', text: ROLE_LABELS[user.role] ?? user.role }),
+    el(
+      'td',
+      { 'data-label': 'Status' },
+      el('span', {
+        class: user.isActive ? 'badge' : 'badge badge--off',
+        text: user.isActive ? 'Active' : 'Inactive',
+      }),
+      user.mustChangePassword && el('div', { class: 'cell-sub', text: 'Has a temporary password' }),
+    ),
+    el('td', {
+      'data-label': 'Last sign-in',
+      text: user.lastLoginAt ? dateFormat.format(new Date(user.lastLoginAt)) : 'Never',
+    }),
+    el('td', { 'data-label': 'Actions' }, el('div', { class: 'row-actions' }, actions)),
+  );
+}
+
+function renderUsers(users) {
+  clear(listArea);
+  if (users.length === 0) {
+    listArea.append(emptyState());
+    return;
+  }
+  listArea.append(
+    el(
+      'table',
+      { class: 'data-table' },
+      el('caption', { class: 'visually-hidden', text: `${users.length} users` }),
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          ['Name', 'Role', 'Status', 'Last sign-in', 'Actions'].map((title) =>
+            el('th', { scope: 'col', text: title }),
+          ),
+        ),
+      ),
+      el('tbody', {}, users.map(userRow)),
+    ),
+  );
+}
+
+// ---- create and edit -----------------------------------------------------
+
+function openUserDialog(user) {
+  editing = user;
+  clearFormErrors(userForm);
+  userForm.reset();
+  const isMe = user?.id === me.id;
+
+  byId('user-dialog-title').textContent = user ? 'Edit user' : 'New user';
+  byId('fullName').value = user?.fullName ?? '';
+  byId('user-email').value = user?.email ?? '';
+  byId('user-role').value = user?.role ?? 'adviser';
+  byId('user-role').disabled = isMe; // an admin cannot demote themselves
+  byId('user-form-hint').textContent = user
+    ? isMe
+      ? 'You cannot change your own role.'
+      : ''
+    : 'The system makes a temporary password. You will see it once, after you save.';
+  userSave.textContent = user ? 'Save changes' : 'Create user';
+  userDialog.showModal();
+}
+
+byId('new-user').addEventListener('click', () => openUserDialog(null));
+byId('user-cancel').addEventListener('click', () => userDialog.close());
+
+userForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearFormErrors(userForm);
+  const values = readForm(userForm); // a disabled role select is left out, which is what we want
+
+  try {
+    await withBusy(userSave, async () => {
+      if (editing) {
+        await api.patch(`/api/admin/users/${editing.id}`, values);
+        userDialog.close();
+        announce('Changes saved.');
+      } else {
+        const reply = await api.post('/api/admin/users', values);
+        userDialog.close();
+        announce(`Created the account for ${reply.user.fullName}.`);
+        showTemporaryPassword(reply.user, reply.temporaryPassword);
+      }
+      await loadUsers();
+    });
+  } catch (error) {
+    showFormErrors(userForm, error);
+  }
+});
+
+// ---- deactivate, reactivate, reset ---------------------------------------
+
+// Resolves true when the admin confirms, false on Cancel or Esc.
+function confirmAction({ title, message, yesLabel }) {
+  return new Promise((resolve) => {
+    byId('confirm-title').textContent = title;
+    byId('confirm-message').textContent = message;
+    byId('confirm-yes').textContent = yesLabel;
+    let answer = false;
+    confirmDialog.addEventListener('close', () => resolve(answer), { once: true });
+    byId('confirm-yes').onclick = () => {
+      answer = true;
+      confirmDialog.close();
+    };
+    byId('confirm-no').onclick = () => confirmDialog.close();
+    confirmDialog.showModal();
+  });
+}
+
+async function toggleActive(user) {
+  const turningOff = user.isActive;
+  const confirmed = await confirmAction({
+    title: turningOff ? `Deactivate ${user.fullName}?` : `Reactivate ${user.fullName}?`,
+    message: turningOff
+      ? 'They are signed out at once and cannot sign in until you reactivate the account. Their records stay.'
+      : 'They will be able to sign in again with their current password.',
+    yesLabel: turningOff ? 'Deactivate' : 'Reactivate',
+  });
+  if (!confirmed) return;
+  try {
+    await api.patch(`/api/admin/users/${user.id}`, { isActive: !turningOff });
+    announce(
+      turningOff ? `${user.fullName} was deactivated.` : `${user.fullName} was reactivated.`,
+    );
+    await loadUsers();
+  } catch (error) {
+    announce(error.message, { error: true });
+  }
+}
+
+async function resetPassword(user) {
+  const confirmed = await confirmAction({
+    title: `Reset the password for ${user.fullName}?`,
+    message:
+      'Their current password stops working and they are signed out on every device. You will get a temporary password to give them.',
+    yesLabel: 'Reset password',
+  });
+  if (!confirmed) return;
+  try {
+    const reply = await api.patch(`/api/admin/users/${user.id}`, { resetPassword: true });
+    announce(`The password for ${user.fullName} was reset.`);
+    showTemporaryPassword(user, reply.temporaryPassword);
+    await loadUsers();
+  } catch (error) {
+    announce(error.message, { error: true });
+  }
+}
+
+// ---- temporary password --------------------------------------------------
+
+function showTemporaryPassword(user, password) {
+  byId('password-intro').textContent = `Temporary password for ${user.fullName} (${user.email}):`;
+  byId('password-value').textContent = password;
+  byId('copy-status').textContent = '';
+
+  byId('password-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(password);
+      byId('copy-status').textContent = 'Copied.';
+    } catch {
+      byId('copy-status').textContent = 'Could not copy. Select the password and copy it yourself.';
+    }
+  };
+  byId('password-done').onclick = () => passwordDialog.close();
+  // Do not leave the password sitting in the page after the dialog is closed.
+  passwordDialog.addEventListener(
+    'close',
+    () => {
+      byId('password-value').textContent = '';
+    },
+    { once: true },
+  );
+  passwordDialog.showModal();
+}
+
+// ---- search and filter ---------------------------------------------------
+
+let searchTimer;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadUsers, SEARCH_DELAY_MS);
+});
+roleFilter.addEventListener('change', loadUsers);
+
+listArea.append(el('p', { class: 'empty-state', text: 'Loading users…' }));
+await loadUsers();

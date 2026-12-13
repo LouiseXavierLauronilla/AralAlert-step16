@@ -13,9 +13,10 @@
 
 .site-header .wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-1) var(--space-4);
   min-height: 4rem;
 }
 
@@ -71,6 +72,67 @@ main {
   display: block;
 }
 
+.app-main {
+  padding-block: var(--space-6) var(--space-7);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.page-head h1 {
+  font-size: var(--text-2xl);
+}
+
+.page-head p {
+  margin-top: var(--space-1);
+  color: var(--ink-soft);
+}
+
+/* Signed-in top bar: wordmark, menu for the role, name and sign out. */
+.site-nav {
+  display: flex;
+  flex: 1 1 100%; /* on a phone the menu gets its own row under the logo */
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  order: 3;
+  padding-bottom: var(--space-2);
+}
+
+.site-nav a {
+  padding-block: var(--space-1);
+  border-bottom: 3px solid transparent;
+  color: var(--ink-soft);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-nav a:hover {
+  color: var(--ink);
+}
+
+.site-nav a[aria-current='page'] {
+  border-bottom-color: var(--pen);
+  color: var(--ink);
+}
+
+.user-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.user-name {
+  display: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
 .site-footer {
   margin-top: var(--space-7);
   padding-block: var(--space-6);
@@ -86,5 +148,16 @@ main {
 @media (width >= 48rem) {
   :root {
     --gutter: 2rem;
+  }
+
+  .site-nav {
+    flex: 1 1 auto;
+    order: 0;
+    padding-bottom: 0;
+    margin-left: var(--space-5);
+  }
+
+  .user-name {
+    display: inline;
   }
 }

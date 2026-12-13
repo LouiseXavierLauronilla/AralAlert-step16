@@ -5,7 +5,7 @@ export default [
   { ignores: ['node_modules/', 'coverage/', 'public/vendor/'] },
   js.configs.recommended,
   {
-    files: ['src/**/*.js', 'scripts/**/*.js', 'prisma/**/*.js', 'tests/**/*.js', '*.js'],
+    files: ['src/**/*.js', 'scripts/**/*.js', 'tests/**/*.js', '*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
   },
   {

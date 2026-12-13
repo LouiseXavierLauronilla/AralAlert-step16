@@ -31,6 +31,10 @@
   --risk-good: #2b7530;
   --risk-average: #94600f;
   --risk-at-risk: #b8232a;
+
+  /* Form errors and warnings. Plum, so red stays reserved for the At-Risk level. */
+  --alert: #8e2a62;
+  --alert-wash: #f9eef4;
   --font: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Type scale, ratio about 1.25 on a 17px base. */
@@ -122,6 +126,22 @@ a:hover {
 img {
   max-width: 100%;
   display: block;
+}
+
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--radius);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  color: #fff;
 }
 
 .visually-hidden {

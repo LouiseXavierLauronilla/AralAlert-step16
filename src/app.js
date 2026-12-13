@@ -1,20 +1,47 @@
 // Builds the Express app: security middleware, static assets, API, pages, errors.
 
+import crypto from 'node:crypto';
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
+import { createPasswordService } from './auth/passwords.js';
+import { createSessionMiddleware } from './auth/session.js';
 import { apiNotFound, errorHandler } from './middleware/errors.js';
 import { PUBLIC_DIR } from './paths.js';
 import { createApiRouter } from './routes/api/index.js';
 import { createPagesRouter } from './routes/pages.js';
+import { createAuditService } from './services/audit.js';
+import { createUsersService } from './services/users.js';
 
 const ASSET_DIRS = ['css', 'js', 'img', 'fonts', 'vendor'];
 
-export function createApp({ modelInfo = () => null, isProduction = false } = {}) {
+// pool: the PostgreSQL pool (sessions, users, audit log). Only tests that never sign
+// anyone in may leave it out.
+export function createApp({
+  modelInfo = () => null,
+  isProduction = false,
+  pool,
+  sessionSecret,
+  bcryptCost = 12,
+  trustProxy = 1,
+  loginRateLimit,
+  changePasswordRateLimit,
+} = {}) {
+  if (isProduction && (!pool || !sessionSecret)) {
+    throw new Error('Production needs a database pool and a session secret.');
+  }
+  // Outside production a throwaway secret is fine; it only means a restart signs people out.
+  const secret = sessionSecret ?? crypto.randomBytes(32).toString('hex');
+
+  const users = createUsersService(pool);
+  const audit = createAuditService(pool);
+  const passwords = createPasswordService({ cost: bcryptCost });
+
   const app = express();
   app.disable('x-powered-by');
-  // Render puts a proxy in front of the app; needed for secure cookies later.
-  app.set('trust proxy', 1);
+  // The host puts proxies in front of the app. Trusting exactly that many gives secure cookies
+  // and the real client address; trusting more would let visitors pick their own address.
+  app.set('trust proxy', trustProxy);
 
   app.use(
     helmet({
@@ -39,9 +66,23 @@ export function createApp({ modelInfo = () => null, isProduction = false } = {})
     app.use(`/${dir}`, express.static(path.join(PUBLIC_DIR, dir), { index: false }));
   }
 
-  app.use('/api', createApiRouter({ modelInfo }));
+  // After the static files, so images and CSS never touch the session store.
+  app.use(createSessionMiddleware({ pool, secret, isProduction }));
+
+  app.use(
+    '/api',
+    createApiRouter({
+      modelInfo,
+      users,
+      passwords,
+      audit,
+      isProduction,
+      loginRateLimit,
+      changePasswordRateLimit,
+    }),
+  );
   app.use('/api', apiNotFound);
-  app.use(createPagesRouter());
+  app.use(createPagesRouter({ users }));
   app.use(errorHandler);
 
   return app;
