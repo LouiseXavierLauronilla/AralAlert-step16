@@ -45,7 +45,34 @@ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
       adviser: { active: 1, inactive: 1 },
       student: { active: 1, inactive: 0 },
       tempPassword: 1, // the deactivated one needs no attention
+      unlinkedStudents: 1, // the student account has no class record
     });
+  });
+
+  it('counts active student accounts that are not linked to a class record', async () => {
+    const termId = await insertTerm(pool);
+    const sectionId = await insertSection(pool, { code: 'BSIT-3A', adviserId: null, termId });
+    const linked = await insertUser(pool, { role: 'student' });
+    const record = await insertStudent(pool, { sectionId, termId });
+    await pool.query('UPDATE students SET user_id = $1 WHERE id = $2', [linked.id, record.id]);
+    await insertUser(pool, { role: 'student' }); // made before linking existed
+    await insertUser(pool, { role: 'student' });
+    await insertUser(pool, { role: 'student', isActive: false }); // cannot sign in: not counted
+    await insertUser(pool, { role: 'adviser' }); // only students are linked to records
+
+    const { accounts } = await overview();
+    expect(accounts.student).toEqual({ active: 3, inactive: 1 });
+    expect(accounts.unlinkedStudents).toBe(2);
+  });
+
+  it('keeps a deactivated but linked account out of the unlinked count', async () => {
+    const termId = await insertTerm(pool);
+    const sectionId = await insertSection(pool, { code: 'BSIT-3A', adviserId: null, termId });
+    const user = await insertUser(pool, { role: 'student' });
+    const record = await insertStudent(pool, { sectionId, termId });
+    await pool.query('UPDATE students SET user_id = $1 WHERE id = $2', [user.id, record.id]);
+    await pool.query('UPDATE users SET is_active = false WHERE id = $1', [user.id]);
+    expect((await overview()).accounts.unlinkedStudents).toBe(0);
   });
 
   it('lists this term’s sections with adviser and student count', async () => {

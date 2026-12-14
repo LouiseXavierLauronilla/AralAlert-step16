@@ -20,7 +20,10 @@ Do this 30 minutes earlier, not in the room.
 5. Have these ready: the three files in `demo/` on the desktop, the Model report tab, the
    screenshots in `docs/screenshots/`, and the app running on `http://localhost:3100` in
    development mode as a backup.
-6. Sign out so the first thing the room sees is the sign-in page.
+6. If you rehearsed the admin step (step 11 below), you linked a student number to an account.
+   Deactivating an account keeps that link, so use a different number in the room: any other number
+   from the worklist that nobody linked. Only `2024-0001` has an account after a fresh seed.
+7. Sign out so the first thing the room sees is the sign-in page.
 
 ## Timeline
 
@@ -56,7 +59,8 @@ Browser (HTML, CSS, JS)  ──https──►  Express server (Node.js)  ──�
 - **Front end:** plain HTML, CSS and JavaScript. No framework, so each page is small and fast on a
   phone.
 - **Back end:** Node.js and Express. Every request body is checked with zod, passwords are hashed
-  with bcrypt, forms carry a CSRF token, failed sign-ins are rate limited.
+  with bcrypt, forms carry a CSRF token, failed sign-ins are rate limited, and so are the admin's
+  student-number lookups.
 - **Database:** PostgreSQL on Neon. We write the SQL ourselves and change tables only through
   numbered migration files.
 - **Roles:** admin, adviser, student. An adviser only sees their own sections. A second adviser
@@ -115,7 +119,19 @@ Use the tunnel link. About 4½ minutes.
    the most important inputs (prelim and midterm grades). (40 s)
 9. **Phone.** Hold up the phone that is already signed in and show the worklist as cards. (20 s)
 
-If there is time: the admin account's **Users** page (create, deactivate, reset password).
+If there is time, about 60 seconds more, show the admin side:
+
+10. **Admin dashboard.** Sign in as `admin@aralalert.test`. The Dashboard shows totals only. Point
+    at "Students on class lists": the At-Risk number is the one advisers see on their worklists,
+    and no student is named. The "Prototype" label is the same one as on the model report. If
+    "Needs attention" is showing, read one line from it. (20 s)
+11. **A student account from a student number.** Users, New user, role Student. Type `2024-0002`.
+    After a short pause the name and section appear under the box, and the full name fills in by
+    itself. Type an email and create the account. Say: an admin cannot browse student names, only
+    check one exact number. (30 s)
+12. **One student, one account.** Open New user again and type `2024-0001` (Juan, who already has an
+    account). The box says he already has an account and to use Reset password. Say: the database
+    already stops duplicates, and this is the plain-language version of that. (10 s)
 
 **If something fails:** do not debug in front of the room. Say "that is the live link, let me show
 you the same step locally", switch to the localhost tab, or show the matching screenshot in
@@ -167,6 +183,12 @@ file. The app loads the model file at startup.
 **How do the reasons work?**
 For each input we measure how far the student is from the average Good student, in standard
 deviations, weigh it by how much the model uses that input, and show the biggest three.
+
+**Can an admin browse student names?**
+No. The dashboard has totals only, and a test checks that no name or student number appears in it.
+To make a student account the admin types one exact student number and sees that one student's name
+and section. There is no search or list, and each admin is limited to 20 lookups a minute so nobody
+can step through the numbers.
 
 **Can two advisers see each other's students?**
 No. Every adviser query is limited to that adviser's sections, and the tests check it.

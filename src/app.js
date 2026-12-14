@@ -28,6 +28,7 @@ export function createApp({
   trustProxy = 1,
   loginRateLimit,
   changePasswordRateLimit,
+  lookupRateLimit,
 } = {}) {
   if (isProduction && (!pool || !sessionSecret)) {
     throw new Error('Production needs a database pool and a session secret.');
@@ -88,6 +89,7 @@ export function createApp({
       isProduction,
       loginRateLimit,
       changePasswordRateLimit,
+      lookupRateLimit,
     }),
   );
   app.use('/api', apiNotFound);

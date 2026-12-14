@@ -8,6 +8,7 @@ import { generateTemporaryPassword } from '../../../auth/passwords.js';
 import { ROLES } from '../../../auth/roles.js';
 import { withTransaction } from '../../../db.js';
 import { AppError } from '../../../middleware/errors.js';
+import { requestLimiter } from '../../../middleware/rate-limit.js';
 import { parseBody } from '../../../middleware/validate.js';
 import {
   findLinkableStudent,
@@ -88,11 +89,19 @@ function emailTakenError() {
 
 const isEmailTaken = (err) => err.code === '23505' && err.constraint === 'users_email_lower_key';
 
-export function createAdminUsersRouter({ pool, users, passwords, audit }) {
+export function createAdminUsersRouter({ pool, users, passwords, audit, lookupRateLimit }) {
   const router = Router();
 
+  // Every lookup counts, not only wrong ones: an admin who steps through real numbers
+  // would read a name each time. An admin typing one number at a time never gets near it.
+  const lookupLimiter = requestLimiter({
+    ...lookupRateLimit,
+    code: 'TOO_MANY_LOOKUPS',
+    message: 'Too many lookups. Wait a minute, then try again.',
+  });
+
   // The preview shown before an account is linked to a student.
-  router.get('/students/lookup', async (req, res) => {
+  router.get('/students/lookup', lookupLimiter, async (req, res) => {
     const { studentNo, userId } = parseBody(lookupSchema, req.query);
     const found = await findLinkableStudent(pool, studentNo, { userId });
     res.json({

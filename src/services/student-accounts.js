@@ -6,6 +6,12 @@ import { AppError } from '../middleware/errors.js';
 const refuse = (status, code, message) =>
   new AppError(status, code, message, { studentNo: message });
 
+const NOT_FOUND = 'No student has that number. Ask the adviser to import the class list first.';
+// A pasted line with a separator we do not read (" - ", "/", just a space) ends up as one long
+// "number" with a space in it. The import does allow spaces in a number, but they are rare, so
+// when nothing matches and the text has a space, the likelier mistake is the pasted line.
+const TYPE_JUST_THE_NUMBER = 'No student has that number. Type just the number, like 2024-0001.';
+
 // Accepts the number alone, or the whole worklist line "2024-0001 · BSIT-3A".
 export function readStudentNo(text) {
   const [studentNo, sectionCode] = text.split('·').map((part) => part.trim());
@@ -32,11 +38,7 @@ export async function findLinkableStudent(db, text, { userId = null, lock = fals
   );
   const row = rows[0];
   if (!row) {
-    throw refuse(
-      404,
-      'STUDENT_NOT_FOUND',
-      'No student has that number. Ask the adviser to import the class list first.',
-    );
+    throw refuse(404, 'STUDENT_NOT_FOUND', /\s/.test(studentNo) ? TYPE_JUST_THE_NUMBER : NOT_FOUND);
   }
   const found = {
     id: row.id,

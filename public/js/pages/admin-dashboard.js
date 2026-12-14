@@ -60,6 +60,12 @@ function attention({ accounts, term, sections, model }) {
       el('a', { href: '/admin/users', text: 'See users' }),
     ]);
   }
+  if (accounts.unlinkedStudents > 0) {
+    items.push([
+      `${plural(accounts.unlinkedStudents, 'student account is', 'student accounts are')} not linked to a class record, so the student cannot see their own status. `,
+      el('a', { href: '/admin/users?role=student', text: 'Link them under Users' }),
+    ]);
+  }
   if (items.length === 0) return null;
   return block(
     'Needs attention',

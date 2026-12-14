@@ -12,6 +12,14 @@ const ACCOUNTS_SQL = `
   FROM users
   GROUP BY role`;
 
+// Student accounts that can sign in but are not linked to a class record, so the student
+// has nothing to see. Accounts made before linking existed are these. A count only.
+const UNLINKED_SQL = `
+  SELECT count(*)::int AS unlinked
+  FROM users u
+  WHERE u.role = 'student' AND u.is_active
+    AND NOT EXISTS (SELECT 1 FROM students s WHERE s.user_id = u.id)`;
+
 const SECTIONS_SQL = `
   SELECT sec.code, u.full_name AS adviser, count(s.id)::int AS students
   FROM sections sec
@@ -42,14 +50,14 @@ const MODEL_SQL = `
   FROM model_versions
   WHERE is_active`;
 
-function accountTotals(rows) {
+function accountTotals(rows, unlinkedStudents) {
   const totals = Object.fromEntries(ROLES.map((role) => [role, { active: 0, inactive: 0 }]));
   let tempPassword = 0;
   for (const row of rows) {
     totals[row.role] = { active: row.active, inactive: row.inactive };
     tempPassword += row.temporary;
   }
-  return { ...totals, tempPassword };
+  return { ...totals, tempPassword, unlinkedStudents };
 }
 
 function riskTotals(rows) {
@@ -71,9 +79,10 @@ export function createOverviewRouter({ pool }) {
   const router = Router();
 
   router.get('/overview', async (req, res) => {
-    const [accounts, terms, sections, risk, models] = await Promise.all(
+    const [accounts, unlinked, terms, sections, risk, models] = await Promise.all(
       [
         ACCOUNTS_SQL,
+        UNLINKED_SQL,
         'SELECT school_year, semester FROM terms WHERE is_current',
         SECTIONS_SQL,
         RISK_SQL,
@@ -82,7 +91,7 @@ export function createOverviewRouter({ pool }) {
     );
 
     res.json({
-      accounts: accountTotals(accounts),
+      accounts: accountTotals(accounts, unlinked[0].unlinked),
       term: terms[0] ? { schoolYear: terms[0].school_year, semester: terms[0].semester } : null,
       sections,
       risk: riskTotals(risk),

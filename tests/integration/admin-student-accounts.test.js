@@ -84,6 +84,30 @@ describe.skipIf(!hasTestDb)('admin: student accounts and their class record', ()
       expect((await lookup('%')).status).toBe(404);
     });
 
+    it('tells the admin to type just the number when a pasted line is not understood', async () => {
+      const hint = 'No student has that number. Type just the number, like 2024-0001.';
+      for (const line of [`${juan.no} - BSIT-3A`, `${juan.no} BSIT-3A`, `${juan.no} / BSIT-3A`]) {
+        const res = await lookup(line);
+        expect(res.status, line).toBe(404);
+        expect(res.body.error.code).toBe('STUDENT_NOT_FOUND');
+        expect(res.body.error.fields.studentNo, line).toBe(hint);
+      }
+    });
+
+    it('keeps the plain message for a number that is simply not in the data', async () => {
+      const plain = 'No student has that number. Ask the adviser to import the class list first.';
+      for (const text of ['0000-0000', '0000-0000 · BSIT-3A']) {
+        expect((await lookup(text)).body.error.fields.studentNo, text).toBe(plain);
+      }
+    });
+
+    it('gives the same hint when a pasted line is used to create an account', async () => {
+      const res = await create({ studentNo: `${juan.no} - BSIT-3A` });
+      expect(res.status).toBe(404);
+      expect(res.body.error.fields.studentNo).toContain('Type just the number, like 2024-0001.');
+      expect(await userCount()).toBe(1); // only the admin
+    });
+
     it('refuses a student who has no section in the current term', async () => {
       const old = await insertTerm(pool, { schoolYear: '2025-2026', isCurrent: false });
       const oldSection = await insertSection(pool, {
@@ -102,6 +126,60 @@ describe.skipIf(!hasTestDb)('admin: student accounts and their class record', ()
     it('allows the account that is already linked to the student', async () => {
       const { body } = await create();
       expect((await lookup(juan.no, body.user.id)).status).toBe(200);
+    });
+
+    describe('speed limit', () => {
+      const LIMIT = 3;
+      let limitedApp;
+      let limited; // an admin on an app that allows only LIMIT lookups a minute
+      const lookupAs = (who, studentNo) =>
+        who.get(`/api/admin/students/lookup?${new URLSearchParams({ studentNo })}`);
+
+      beforeEach(async () => {
+        limitedApp = createTestApp(pool, {
+          loginRateLimit: { limit: 1000 },
+          lookupRateLimit: { limit: LIMIT },
+        });
+        limited = await loggedInClient(limitedApp, admin);
+      });
+
+      it('stops one admin who steps through real numbers, not only wrong ones', async () => {
+        const second = await student('Reyes');
+        const third = await student('Santos');
+        for (const one of [juan, second, third]) {
+          expect((await lookupAs(limited, one.no)).status).toBe(200);
+        }
+        const res = await lookupAs(limited, juan.no);
+        expect(res.status).toBe(429);
+        expect(res.body.error.code).toBe('TOO_MANY_LOOKUPS');
+        expect(res.body.error.message).toBe('Too many lookups. Wait a minute, then try again.');
+        expect(JSON.stringify(res.body)).not.toContain('Dela Cruz');
+      });
+
+      it('counts wrong numbers too', async () => {
+        for (let i = 0; i < LIMIT; i++) {
+          expect((await lookupAs(limited, `0000-000${i}`)).status).toBe(404);
+        }
+        expect((await lookupAs(limited, juan.no)).status).toBe(429);
+      });
+
+      it('counts each admin separately, even from the same address', async () => {
+        for (let i = 0; i < LIMIT; i++) await lookupAs(limited, juan.no);
+        expect((await lookupAs(limited, juan.no)).status).toBe(429);
+
+        const other = await loggedInClient(limitedApp, await insertUser(pool, { role: 'admin' }));
+        expect((await lookupAs(other, juan.no)).status).toBe(200);
+      });
+
+      it('leaves the rest of the admin pages alone', async () => {
+        for (let i = 0; i <= LIMIT; i++) await lookupAs(limited, juan.no);
+        expect((await limited.get('/api/admin/users')).status).toBe(200);
+        expect((await limited.get('/api/admin/overview')).status).toBe(200);
+      });
+
+      it('allows ordinary use by default', async () => {
+        for (let i = 0; i < 10; i++) expect((await lookup(juan.no)).status).toBe(200);
+      });
     });
   });
 

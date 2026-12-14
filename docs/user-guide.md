@@ -100,13 +100,68 @@ not show how well it predicts real students.
 
 ![Model report](screenshots/06-model-report.png)
 
-## 6. Admin: manage accounts
+## 6. Admin: dashboard and accounts
 
 The admin signs in once with the initial password and is asked to choose a new one straight away.
+The admin's **Dashboard** shows totals only. No student is named on it.
+
+![Admin dashboard: totals only](screenshots/10-admin-dashboard.png)
+
+- **Needs attention** appears only when there is something to do: no AI model is active, no current
+  term is set, sections with no adviser, accounts that still use a temporary password, and student
+  accounts that are not linked to a class record. The last two link to **Users**.
+- **Students on class lists** counts this term's students by their latest result: At-Risk,
+  Average, Good, Excellent and **Not scored yet**. The five numbers add up to the students on class
+  lists. They match what advisers see on their worklists.
+- **Sections** lists each section this term with its adviser and number of students.
+- **Accounts** counts active and inactive accounts for each role. **Student accounts** are logins,
+  not students on class lists, so a class of 30 can have only a few logins.
+- **Model in use** gives the version, the training date and the number of training records. It is
+  labelled **Prototype** while the model was trained on computer-generated records.
+
 **Users** lets the admin search accounts, create new ones, edit them, deactivate them and reset a
 password.
 
 ![Users page](screenshots/09-admin-users.png)
+
+### Creating a student account
+
+A student account always belongs to one student on a class list, so the system asks for that
+student's number and nothing else about them.
+
+1. Choose **New user**, then **Student** as the role. A **Student number** box appears.
+2. Type the exact number, for example `2024-0001`. You can also paste the whole line from an
+   adviser's worklist, `2024-0001 · BSIT-3A`. The section is only used as a double-check.
+3. After a short pause the student's name and section appear under the box. Check that this is the
+   right student. Only an exact number works: there is no search and no list of names.
+4. **Full name** fills in from the class list. It cannot be typed, so an account cannot be named
+   after one student and linked to another.
+5. Type the email and choose **Create user**. The temporary password is shown once.
+
+![New user: student number, preview and name filled in](screenshots/11-admin-new-student.png)
+
+If the number cannot be used, the box says why:
+
+| Message                                                                                | What it means and what to do                                                                       |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| No student has that number. Ask the adviser to import the class list first.            | The number is on no class list. Check it, or ask the adviser to import the class.                  |
+| No student has that number. Type just the number, like 2024-0001.                      | You pasted a line the system could not read. Type only the number, or paste the line with the `·`. |
+| 2024-0001 is in BSIT-3A, not BSIT-3B.                                                  | The pasted section does not match the record. Check you have the right student.                    |
+| This student is not enrolled in a section this term.                                   | The student is on an older class list only. Ask the adviser to import this term's list.            |
+| This student already has an account (their email). Use Reset password on that account. | One student, one account. Reset the password on the existing account.                              |
+| This student already has an account (their email). Reactivate it instead.              | The existing account was deactivated. Reactivate it.                                               |
+| Too many lookups. Wait a minute, then try again.                                       | One admin can look up 20 numbers a minute. This stops anyone stepping through numbers.             |
+
+### Linked students
+
+The **Linked student** column shows each student account's number and section. **Not linked** means
+the account was made before linking existed, so that student cannot see their own status. It is
+also counted under **Needs attention** on the dashboard. To fix it, choose **Edit** on the account,
+type the student number and save. The name then comes from the class list.
+
+Changing an account to **Student** needs a student number. Changing it to another role removes the
+link. **Deactivating** an account keeps the link, so nobody can make a second account for the same
+student. Every account created or linked is recorded in the audit log with the student number.
 
 ## 7. Student
 
@@ -131,3 +186,5 @@ one column.
 | "Too many failed attempts. Wait a minute"           | Wait a minute and sign in again.                                                                          |
 | "The file has problems. Nothing was saved."         | Fix the lines in the table and upload the file again.                                                     |
 | Signed out suddenly                                 | You were idle for 30 minutes. Sign in again.                                                              |
+| "Type just the number, like 2024-0001."             | Admin > Users: type only the student number, or paste the worklist line with the `·` in it.               |
+| "Too many lookups. Wait a minute"                   | Admin > Users: wait a minute, then type the student number again.                                         |

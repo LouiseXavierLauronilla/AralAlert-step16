@@ -407,5 +407,11 @@ searchInput.addEventListener('input', () => {
 });
 roleFilter.addEventListener('change', loadUsers);
 
+// The dashboard links here with ?role=student. A value that is not one of the roles is ignored.
+const roleFromLink = new URLSearchParams(window.location.search).get('role');
+if (roleFromLink && roleFilter.querySelector(`option[value="${CSS.escape(roleFromLink)}"]`)) {
+  roleFilter.value = roleFromLink;
+}
+
 listArea.append(el('p', { class: 'empty-state', text: 'Loading users…' }));
 await loadUsers();
