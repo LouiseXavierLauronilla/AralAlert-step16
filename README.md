@@ -5,25 +5,67 @@ students on the 1.00–5.00 grading scale. The AI is a Random Forest model that 
 and that runs inside our own Node.js server: no external AI API and no chatbot.
 
 Final project for Applications Development and Emerging Technologies (Track A: Web Development +
-AI). The full user guide comes after v1.0; this README covers running the project and the model.
+AI).
 
-## Run it locally
+- **Running system:** `PASTE THE HTTPS LINK HERE BEFORE YOU SUBMIT`
+- **User guide with screenshots:** [docs/user-guide.md](docs/user-guide.md)
+- **Demo script and likely questions:** [docs/demo-script.md](docs/demo-script.md)
+- **Model report (in the app):** sign in, then open **Model report**
 
-You need Node.js 24 LTS (22.22 or newer also works), Git, and a connection string for your own
-Neon dev branch (ask Leo; never post it in the repo or the GC).
+## Try it online (for the instructor)
+
+1. Open the link above. It must start with `https://`.
+2. Sign in as `adviser@aralalert.test` with the demo password the team gave you.
+3. Choose **Import**, type the section code `BSIT-3C`, program `BSIT`, year level 3rd year, and
+   upload `demo/BSIT-3C-week1.csv` from this repository. (`demo/BSIT-3C-week1-one-wrong-row.csv`
+   shows the error report; `demo/BSIT-3C-week2.csv` is the next week's update.)
+4. Open the worklist, then a student, then the model report.
+
+Nothing needs to be installed. All students in the demo files are made up.
+
+## Setup requirements
+
+**Software:** Node.js 22.22 or newer (24 LTS is what CI uses), npm, Git, and a PostgreSQL database
+(Neon online, or PostgreSQL 16 on your own computer). To show the app online from a laptop you also
+need [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+No GPU, no Python and no AI service account.
+
+**Environment variables.** Copy `.env.example` to `.env` and fill it in. `.env` is ignored by Git.
+The values below are placeholders; never put real ones in `.env.example`, which is public.
+
+| Variable                 | Needed        | What it is                                                                       |
+| ------------------------ | ------------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`           | Always        | Direct PostgreSQL connection string (Neon: the host without `-pooler`)           |
+| `SESSION_SECRET`         | In production | 32+ random characters that sign the sign-in cookie                               |
+| `ADMIN_INITIAL_PASSWORD` | First `seed`  | Starting password of the admin account, 10+ characters; changed at first sign-in |
+| `ADMIN_EMAIL`            | Optional      | Admin email, default `admin@aralalert.test`                                      |
+| `DEMO_PASSWORD`          | Optional      | Password of the three demo accounts, 10+ characters                              |
+| `NODE_ENV`               | Optional      | `development` (default) for http://localhost, `production` for https hosting     |
+| `PORT`                   | Optional      | Port the server listens on, default `3000`                                       |
+| `BCRYPT_COST`            | Optional      | Password hashing cost, default `12`                                              |
+| `TRUST_PROXY`            | Optional      | Number of proxies in front of the app, default `1`                               |
+| `TEST_DATABASE_URL`      | Tests only    | A scratch database; tests only touch the schema `aralalert_test`                 |
+
+**Ports:** the server uses `PORT` (3000 by default) and PostgreSQL uses 5432 on your own computer.
+The Cloudflare tunnel only makes an outgoing connection, so no router or firewall setting changes.
+
+**Login accounts:** see [Demo accounts](#demo-accounts) below.
+
+## Run it on your computer
 
 ```bash
 git clone https://github.com/leonardmori123-lang/AralAlert-FinalProject.git
 cd AralAlert-FinalProject
 npm install
-cp .env.example .env    # then put your Neon dev branch URL in DATABASE_URL
+cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD (keep NODE_ENV=development)
 npm run db:migrate      # creates the tables (safe to run again)
-npm run seed            # admin account, demo accounts, 80 made-up students, model v1 (safe to run again)
+npm run seed            # admin, demo accounts, 80 made-up students, model v1 (safe to run again)
 npm run dev             # http://localhost:3000
 ```
 
-Set `ADMIN_INITIAL_PASSWORD` in `.env` before `npm run seed` (10 or more characters). Sign in as
-`admin@aralalert.test` with it; the system asks you to choose a new password straight away.
+Sign in as `admin@aralalert.test` with `ADMIN_INITIAL_PASSWORD`; the system asks you to choose a new
+password straight away. Sign in as `adviser@aralalert.test` to use the main features.
 
 ### Demo accounts
 
@@ -36,14 +78,71 @@ The password is only set when an account is created. If the demo accounts alread
 want your own `DEMO_PASSWORD` on them, run `npm run seed -- --reset-demo-passwords`. It also signs
 those accounts out. It never touches the admin account.
 
-| Email                     | Role    | What you see                                      |
-| ------------------------- | ------- | ------------------------------------------------- |
-| `admin@aralalert.test`    | Admin   | Users page (create, edit, deactivate, reset)      |
-| `adviser@aralalert.test`  | Adviser | Sections BSIT-3A and BSIT-3B                      |
-| `adviser2@aralalert.test` | Adviser | Section BSCS-2A                                   |
-| `student@aralalert.test`  | Student | Juan Dela Cruz, a student the model rates At-Risk |
+| Email                     | Role    | What you see                                       |
+| ------------------------- | ------- | -------------------------------------------------- |
+| `admin@aralalert.test`    | Admin   | Users page (create, edit, deactivate, reset)       |
+| `adviser@aralalert.test`  | Adviser | Sections BSIT-3A and BSIT-3B                       |
+| `adviser2@aralalert.test` | Adviser | Section BSCS-2A                                    |
+| `student@aralalert.test`  | Student | A "My status" page (a placeholder in this version) |
 
-For `DATABASE_URL` use the **direct** Neon connection string (the one without `-pooler` in the host).
+### Show it online with a Cloudflare tunnel
+
+Until the app is on Render, a laptop can serve it to anyone with a link. Sign-in cookies are
+`secure` in production mode, so the page must be opened over `https`, which the tunnel provides.
+
+1. In `.env` set `NODE_ENV=production` and a real `SESSION_SECRET` (32+ characters).
+2. Start the server: `node --env-file=.env src/server.js` (`npm start` does not read `.env`).
+3. In a second terminal: `cloudflared tunnel --url http://localhost:3000`
+4. Copy the `https://….trycloudflare.com` link it prints. It changes every time you start it.
+
+Opening `http://localhost:3000` in production mode shows "The page is out of date". That is the
+secure cookie doing its job. For work on your own computer, use `NODE_ENV=development`.
+
+## Libraries, frameworks and AI model
+
+**AI model.** A Random Forest classifier written by us in `src/ml/` (no AI library, no outside
+service). Input: eight class-record values. Output: a risk level (Excellent, Good, Average or
+At-Risk) and a probability for each level. The trained model is the file `models/model-v1.json`,
+which the server loads at startup. A Logistic Regression written by us is the baseline it is
+compared with.
+
+**Runtime libraries** (`dependencies` in `package.json`):
+
+| Library            | Used for                                                            |
+| ------------------ | ------------------------------------------------------------------- |
+| Express 5          | Web server and the JSON API                                         |
+| express-session    | Sign-in sessions                                                    |
+| connect-pg-simple  | Stores sessions in PostgreSQL so a restart does not sign people out |
+| bcryptjs           | Hashing passwords (cost 12)                                         |
+| helmet             | Security headers, including a Content Security Policy               |
+| express-rate-limit | Slows down repeated failed sign-ins                                 |
+| zod                | Checking every request body                                         |
+| csv-parse          | Reading the adviser's CSV file                                      |
+| pg                 | PostgreSQL driver (we write the SQL ourselves)                      |
+
+**Development tools:** Vitest with V8 coverage and Supertest (tests), ESLint, Stylelint and
+html-validate (lint), Prettier (formatting).
+
+**Front end:** plain HTML, CSS and browser JavaScript modules. No framework and no build step. The
+font is Atkinson Hyperlegible Next (SIL Open Font License, `public/fonts/OFL.txt`).
+
+**Platforms:** Node.js, PostgreSQL on [Neon](https://neon.tech), [Render](https://render.com)
+(`render.yaml`), Cloudflare quick tunnel (`cloudflared`), GitHub and GitHub Actions (CI runs lint,
+formatting and all tests on every push).
+
+## Security
+
+- Secrets (`DATABASE_URL`, `SESSION_SECRET`, passwords) live only in environment variables or the
+  Render dashboard. `.env` is ignored by Git and `.env.example` holds placeholders only.
+- Passwords are hashed with bcrypt. The sign-in cookie is `HttpOnly`, `SameSite=Lax` and `Secure`
+  in production, and a session ends after 30 idle minutes.
+- Every change request carries a CSRF token tied to the session. Request bodies are checked with
+  zod. SQL uses parameters only.
+- Failed sign-ins are rate limited. Sign-ins, password changes, account changes, imports and
+  follow-up notes are written to an audit log.
+- Roles are enforced on the server: an adviser can only open their own sections and students.
+- No real student records are in this repository, and `private-data/` is ignored by Git. All demo
+  data is made up. The AI never sends data to anyone: prediction runs inside our own server.
 
 ## Database
 
@@ -64,7 +163,7 @@ service.
 | Command                 | What it does                                                         |
 | ----------------------- | -------------------------------------------------------------------- |
 | `npm run dev`           | Starts the server and restarts it when a file changes                |
-| `npm start`             | Starts the server the way Render does                                |
+| `npm start`             | Starts the server the way Render does (does not read `.env`)         |
 | `npm test`              | Runs the unit and integration tests with coverage                    |
 | `npm run lint`          | Runs ESLint, Stylelint and html-validate                             |
 | `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted)  |
@@ -120,6 +219,28 @@ baseline has slightly higher At-Risk recall on the test set; we report both as t
 `student-mat.csv` in `data/uci/`, and run `npm run validate-uci`. The mapping is explained at the
 top of `scripts/validate-uci.js`.
 
+### Why a Random Forest
+
+We chose it because it suits this data and because we can compare it with a simpler model:
+
+- The inputs are a mix of percentages, grades and ratings, and a forest needs no special scaling.
+- One decision tree memorizes its training data. A forest averages many trees, each trained on a
+  different sample, which steadies the answer.
+- It gives a probability for each risk level and a measure of which inputs it uses, which is what
+  the "What sets this student apart" list builds on.
+- We checked it against Logistic Regression on the same test set instead of assuming it is better:
+  macro F1 0.798 against 0.786. The gap is small, and we say so on the model report page.
+
+Published studies point the same way, with limits. Yağcı (2022) compared six algorithms on 1,854
+university students and found Random Forest tied for the best accuracy (0.746) with a neural
+network, ahead of Logistic Regression (0.717). Nugraha et al. (2026) used the public UCI Student
+Performance data (649 students) for pass/fail and found Random Forest at 0.926 against 0.917 for a
+decision tree and 0.892 for Logistic Regression, a difference with the decision tree that was not
+statistically significant. Sombat et al. (2024) used a Random Forest on 1,336 students in four
+majors and reported F1 scores between 84 and 88. These studies use other students, other inputs and
+other targets than ours, so they support the choice of method; they do not say how accurate
+AralAlert is.
+
 ## Try the model
 
 No login or database is needed. Give the model one student's numbers and it prints the risk level
@@ -155,3 +276,21 @@ your own public address. If it is an internal one (for example starting with `10
 than one proxy in front of the app: set `TRUST_PROXY` to that number in the Render dashboard. Leave
 it at `1` otherwise. Never set it higher than the real number, because the extra hops can be
 written by the visitor.
+
+## Limits we know about
+
+- The model was trained on 2,000 computer-generated records. Its scores show how well it learned
+  those records, not how well it predicts real CTU students. The model report page says so too.
+- The reasons shown for a student are differences from a typical Good student, not causes.
+- Suggested actions are fixed rules written by us, not something the AI learned.
+- Importing is all or nothing, one section per file, up to 500 rows and 1 MB.
+- The student account only has a placeholder page. Admins manage accounts but do not import records.
+- Student names in the demo are pseudonyms. Before any real records are used, they need the
+  adviser's written permission and a stronger demo password; real files belong in `private-data/`.
+
+## How this was built
+
+We used an AI coding assistant (Claude) to help write and review parts of the code and the
+documentation. We run everything ourselves, check it with the automated tests, and can explain every
+part. The Random Forest, the Logistic Regression and the training pipeline are our own code, and no
+AI service is called while the system runs.
