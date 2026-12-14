@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { FEATURES } from '../../../ml/config.js';
 import { findOwnStudent } from './own-student.js';
+import { reasonText } from '../../../ml/explain.js';
 
 export function createStudentsRouter({ pool }) {
   const router = Router();
@@ -39,7 +40,7 @@ export function createStudentsRouter({ pool }) {
         ? {
             riskLevel: newest.risk_level,
             probabilities: newest.probabilities,
-            topFactors: newest.top_factors,
+            topFactors: newest.top_factors.map((r) => ({ ...r, text: reasonText(r) })),
             recommendations: newest.recommendations,
             lowConfidence: newest.low_confidence,
             scoredAt: newest.created_at,

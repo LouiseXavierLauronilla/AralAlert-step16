@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { topReasons } from '../../src/ml/explain.js';
+import { topReasons, reasonText } from '../../src/ml/explain.js';
 import { suggestActions, INTERVENTION_TYPES } from '../../src/services/recommendations.js';
 import { FEATURE_NAMES } from '../../src/ml/config.js';
 
@@ -76,7 +76,9 @@ describe('topReasons', () => {
 
   it('words each reason as a comparison, not as a cause', () => {
     const [prelim, , attendance] = topReasons(bundle, weak, { riskLevel: 'At-Risk', limit: 5 });
-    expect(prelim.text).toBe('Prelim grade is 4.2, worse than the 2 of a typical Good student.');
+    expect(prelim.text).toBe(
+      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+    );
     expect(attendance.text).toMatch(/%/);
     expect(prelim.text).not.toMatch(/because|caused/i);
   });
@@ -93,6 +95,27 @@ describe('topReasons', () => {
     expect(text.participation).toBe(
       'Participation is 3/10, worse than the 8/10 of a typical Good student.',
     );
+  });
+});
+
+describe('reasonText', () => {
+  const saved = {
+    feature: 'prelim_grade',
+    value: 4.2,
+    reference: 2,
+    direction: 'worse',
+    text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+  };
+
+  it('words a saved reason again from its numbers', () => {
+    expect(reasonText(saved)).toBe(
+      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+    );
+  });
+
+  it('keeps the saved sentence when the numbers or the input are unknown', () => {
+    expect(reasonText({ feature: 'attendance_rate', text: 'As saved.' })).toBe('As saved.');
+    expect(reasonText({ ...saved, feature: 'gone', text: 'As saved.' })).toBe('As saved.');
   });
 });
 

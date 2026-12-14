@@ -18,7 +18,7 @@ const UNIT_TEXT = {
   '%': (n) => `${n}%`,
   h: (n) => `${n} h`,
   '/10': (n) => `${n}/10`,
-  '': (n) => `${n}`,
+  '': (n) => n.toFixed(2), // grades and GWA are written like 2.00
 };
 
 function show(feature, value) {
@@ -28,6 +28,14 @@ function show(feature, value) {
 
 function sentence(feature, value, reference, direction) {
   return `${feature.label} is ${show(feature, value)}, ${direction} than the ${show(feature, reference)} of a typical Good student.`;
+}
+
+// Saved reasons are worded again from their numbers when they are read, so a
+// wording fix also reaches predictions that are already in the database.
+export function reasonText({ feature: name, value, reference, direction, text }) {
+  const feature = FEATURES.find((f) => f.name === name);
+  if (!feature || !Number.isFinite(value) || !Number.isFinite(reference)) return text;
+  return sentence(feature, value, reference, direction);
 }
 
 // riskLevel decides the direction: concerns for At-Risk and Average students,

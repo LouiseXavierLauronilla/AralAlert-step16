@@ -81,6 +81,24 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
     });
   });
 
+  it('shows grades with two decimals, also for reasons saved earlier', async () => {
+    const savedReason = {
+      feature: 'prelim_grade',
+      value: 4.2,
+      reference: 2,
+      direction: 'worse',
+      text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+    };
+    await insertPrediction(pool, await student('Cruz'), {
+      riskLevel: 'At-Risk',
+      factors: [savedReason],
+    });
+
+    expect((await worklist())[0].topReason).toBe(
+      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+    );
+  });
+
   it("leaves out other advisers' students and old terms", async () => {
     await student('Mine');
     const other = await insertUser(pool, { role: 'adviser' });

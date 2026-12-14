@@ -54,7 +54,9 @@ export async function insertPrediction(
       model.id,
       riskLevel,
       JSON.stringify({ Excellent: 0, Good: 0, Average: 1 - atRisk, 'At-Risk': atRisk }),
-      JSON.stringify(factors.map((text) => ({ feature: 'attendance_rate', text }))),
+      JSON.stringify(
+        factors.map((f) => (typeof f === 'string' ? { feature: 'attendance_rate', text: f } : f)),
+      ),
       JSON.stringify(actions.map((text) => ({ feature: null, text }))),
       lowConfidence,
       createdAt ?? null,

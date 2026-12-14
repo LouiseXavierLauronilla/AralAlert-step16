@@ -59,6 +59,24 @@ describe.skipIf(!hasTestDb)('adviser: one student', () => {
     ]);
   });
 
+  it('shows grades with two decimals, also for reasons saved earlier', async () => {
+    const savedReason = {
+      feature: 'prelim_grade',
+      value: 4.2,
+      reference: 2,
+      direction: 'worse',
+      text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+    };
+    const one = await insertStudent(pool, { sectionId, termId });
+    await insertPrediction(pool, one, { riskLevel: 'At-Risk', factors: [savedReason] });
+
+    const res = await open(one.id);
+    expect(res.body.latest.topFactors[0]).toMatchObject({
+      feature: 'prelim_grade',
+      text: 'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+    });
+  });
+
   it('returns latest null for a student with no score', async () => {
     const one = await insertStudent(pool, { sectionId, termId });
     const res = await open(one.id);

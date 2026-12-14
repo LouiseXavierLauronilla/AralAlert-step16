@@ -2,6 +2,7 @@
 // their newest prediction, the ones who need help first.
 
 import { Router } from 'express';
+import { reasonText } from '../../../ml/explain.js';
 
 // Students with no prediction yet go last (level is NULL). Inside one level the
 // higher At-Risk share comes first.
@@ -31,7 +32,7 @@ const toRow = (row) => ({
   sectionCode: row.section_code,
   riskLevel: row.risk_level,
   atRiskShare: row.probabilities?.['At-Risk'] ?? null,
-  topReason: row.top_factors?.[0]?.text ?? null,
+  topReason: row.top_factors?.[0] ? reasonText(row.top_factors[0]) : null,
   action: row.recommendations?.[0]?.text ?? null,
   lowConfidence: row.low_confidence ?? false,
   scoredAt: row.created_at,
