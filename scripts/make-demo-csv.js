@@ -32,6 +32,7 @@ const WEEK2_CHANGES = new Map([
   [14, -1],
 ]);
 
+const hasValue = (value) => value !== '' && value !== null && value !== undefined;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const round = (value, places) => Number(value.toFixed(places));
 
@@ -42,7 +43,7 @@ function shiftInputs(row, steps) {
   next.quiz_avg = round(clamp(row.quiz_avg + 8 * steps, 0, 100), 1);
   next.activity_avg = round(clamp(row.activity_avg + 8 * steps, 0, 100), 1);
   next.prelim_grade = round(clamp(row.prelim_grade - 0.4 * steps, 1, 5), 2);
-  if (row.midterm_grade !== '' && row.midterm_grade != null) {
+  if (hasValue(row.midterm_grade)) {
     next.midterm_grade = round(clamp(row.midterm_grade - 0.4 * steps, 1, 5), 2);
   }
   return next;
@@ -82,8 +83,7 @@ export function buildDemoFiles() {
   const week2 = week1.map((row, i) => {
     const change = WEEK2_CHANGES.get(i);
     const next = change ? shiftInputs(row, change) : { ...row };
-    if (next.midterm_grade === '' || next.midterm_grade == null)
-      next.midterm_grade = row.prelim_grade;
+    if (!hasValue(next.midterm_grade)) next.midterm_grade = row.prelim_grade;
     return next;
   });
 

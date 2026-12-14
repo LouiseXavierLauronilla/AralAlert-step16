@@ -54,10 +54,10 @@ describe('demo class files', () => {
     expect(two.filter((level) => level === 'At-Risk').length).toBeGreaterThan(0);
 
     const blanksBefore = parseClassCsv(read('BSIT-3C-week1.csv')).rows.filter(
-      (r) => r.record.midterm_grade == null,
+      (r) => r.record.midterm_grade === null,
     );
     const blanksAfter = parseClassCsv(read('BSIT-3C-week2.csv')).rows.filter(
-      (r) => r.record.midterm_grade == null,
+      (r) => r.record.midterm_grade === null,
     );
     expect(blanksBefore.length).toBeGreaterThan(0);
     expect(blanksAfter).toHaveLength(0);
