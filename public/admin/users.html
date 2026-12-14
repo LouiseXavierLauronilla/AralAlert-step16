@@ -58,16 +58,6 @@
       <form id="user-form" novalidate>
         <p class="form-error" role="alert" tabindex="-1" hidden></p>
         <div class="field">
-          <label for="fullName">Full name</label>
-          <input id="fullName" name="fullName" type="text" autocomplete="off" required />
-          <p class="field-error" id="fullName-error" hidden></p>
-        </div>
-        <div class="field">
-          <label for="user-email">Email</label>
-          <input id="user-email" name="email" type="email" autocomplete="off" required />
-          <p class="field-error" id="user-email-error" hidden></p>
-        </div>
-        <div class="field">
           <label for="user-role">Role</label>
           <select id="user-role" name="role" required>
             <option value="adviser">Adviser</option>
@@ -75,6 +65,23 @@
             <option value="admin">Admin</option>
           </select>
           <p class="field-error" id="user-role-error" hidden></p>
+        </div>
+        <div class="field" id="student-fields" hidden>
+          <label for="studentNo">Student number</label>
+          <input id="studentNo" name="studentNo" type="text" autocomplete="off" disabled />
+          <p class="field-error" id="studentNo-error" hidden></p>
+          <p class="field-hint" id="student-preview" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input id="fullName" name="fullName" type="text" autocomplete="off" required />
+          <p class="field-error" id="fullName-error" hidden></p>
+          <p class="field-hint" id="fullName-hint" hidden>Filled in from the class list.</p>
+        </div>
+        <div class="field">
+          <label for="user-email">Email</label>
+          <input id="user-email" name="email" type="email" autocomplete="off" required />
+          <p class="field-error" id="user-email-error" hidden></p>
         </div>
         <p class="field-hint" id="user-form-hint"></p>
         <div class="form-actions">

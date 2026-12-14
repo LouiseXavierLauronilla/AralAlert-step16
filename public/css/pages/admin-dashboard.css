@@ -1,0 +1,31 @@
+/* Admin dashboard: risk totals in a row, then plain tables of counts. */
+
+.risk-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-totals strong {
+  display: block;
+  font-size: var(--text-lg);
+}
+
+.attention {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.totals {
+  max-width: 40rem;
+}
+
+.prototype {
+  max-width: 40rem;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--risk-at-risk);
+  background: var(--paper-ruled);
+}

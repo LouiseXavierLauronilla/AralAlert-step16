@@ -115,3 +115,20 @@
     content: none;
   }
 }
+
+/* .field sets display, which would otherwise win over the hidden attribute. */
+#student-fields[hidden] {
+  display: none;
+}
+
+/* A name taken from the class list cannot be typed over, so it should not look typeable. */
+#user-form input:read-only {
+  background: var(--paper-ruled);
+}
+
+/* Phone: a note under a value stays in the value column. */
+@media (width < 48rem) {
+  .data-table td > .cell-sub {
+    grid-column: 2;
+  }
+}

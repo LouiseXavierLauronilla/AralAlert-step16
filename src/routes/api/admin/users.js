@@ -6,9 +6,18 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { generateTemporaryPassword } from '../../../auth/passwords.js';
 import { ROLES } from '../../../auth/roles.js';
+import { withTransaction } from '../../../db.js';
 import { AppError } from '../../../middleware/errors.js';
 import { parseBody } from '../../../middleware/validate.js';
-import { toAdminUser } from '../../../services/users.js';
+import {
+  findLinkableStudent,
+  linkStudent,
+  linkedRecord,
+  linkedStudentsFor,
+  readStudentNo,
+  unlinkStudent,
+} from '../../../services/student-accounts.js';
+import { createUsersService, toAdminUser } from '../../../services/users.js';
 
 const emailField = z
   .string({ error: 'Enter the email address.' })
@@ -23,7 +32,19 @@ const fullNameField = z
   .max(100, 'Use 100 characters or fewer.');
 const roleField = z.enum(ROLES, { error: 'Choose a role.' });
 
+const studentNoField = z
+  .string({ error: 'Enter the student number.' })
+  .trim()
+  .min(1, 'Enter the student number.')
+  .max(100, 'Use 100 characters or fewer.');
+
 const createSchema = z.object({ email: emailField, fullName: fullNameField, role: roleField });
+// A student's name comes from the class record, so a typed one is not read at all.
+const createStudentSchema = z.object({
+  email: emailField,
+  role: roleField,
+  studentNo: studentNoField,
+});
 
 const updateSchema = z.object({
   email: emailField.optional(),
@@ -31,6 +52,12 @@ const updateSchema = z.object({
   role: roleField.optional(),
   isActive: z.boolean({ error: 'Must be true or false.' }).optional(),
   resetPassword: z.boolean({ error: 'Must be true or false.' }).optional(),
+  studentNo: studentNoField.optional(),
+});
+
+const lookupSchema = z.object({
+  studentNo: studentNoField,
+  userId: z.coerce.number().int().positive().optional(),
 });
 
 const listQuerySchema = z.object({
@@ -61,25 +88,56 @@ function emailTakenError() {
 
 const isEmailTaken = (err) => err.code === '23505' && err.constraint === 'users_email_lower_key';
 
-export function createAdminUsersRouter({ users, passwords, audit }) {
+export function createAdminUsersRouter({ pool, users, passwords, audit }) {
   const router = Router();
+
+  // The preview shown before an account is linked to a student.
+  router.get('/students/lookup', async (req, res) => {
+    const { studentNo, userId } = parseBody(lookupSchema, req.query);
+    const found = await findLinkableStudent(pool, studentNo, { userId });
+    res.json({
+      student: {
+        studentNo: found.studentNo,
+        fullName: found.fullName,
+        sectionCode: found.sectionCode,
+      },
+    });
+  });
 
   router.get('/users', async (req, res) => {
     const { q, role } = parseBody(listQuerySchema, req.query);
     const list = await users.list({ q: q || undefined, role });
-    res.json({ users: list.map(toAdminUser) });
+    const linked = await linkedStudentsFor(
+      pool,
+      list.map((u) => u.id),
+    );
+    res.json({
+      users: list.map((u) => ({ ...toAdminUser(u), linkedStudent: linked.get(u.id) ?? null })),
+    });
   });
 
   router.post('/users', async (req, res) => {
-    const { email, fullName, role } = parseBody(createSchema, req.body);
+    const isStudent = req.body?.role === 'student';
+    const { email, fullName, role, studentNo } = parseBody(
+      isStudent ? createStudentSchema : createSchema,
+      req.body,
+    );
     const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await passwords.hash(temporaryPassword);
     let user;
+    let student;
     try {
-      user = await users.create({
-        email,
-        fullName,
-        role,
-        passwordHash: await passwords.hash(temporaryPassword),
+      // The account and its link are saved together, or neither is.
+      user = await withTransaction(pool, async (db) => {
+        if (isStudent) student = await findLinkableStudent(db, studentNo, { lock: true });
+        const created = await createUsersService(db).create({
+          email,
+          fullName: student?.fullName ?? fullName,
+          role,
+          passwordHash,
+        });
+        if (student) await linkStudent(db, student.id, created.id);
+        return created;
       });
     } catch (err) {
       throw isEmailTaken(err) ? emailTakenError() : err;
@@ -89,7 +147,7 @@ export function createAdminUsersRouter({ users, passwords, audit }) {
       action: 'user.create',
       entity: 'user',
       entityId: user.id,
-      details: { role },
+      details: { role, ...(student && { studentNo: student.studentNo }) },
       ip: req.ip,
     });
     res.status(201).json({ user: toAdminUser(user), temporaryPassword });
@@ -100,8 +158,9 @@ export function createAdminUsersRouter({ users, passwords, audit }) {
     const body = parseBody(updateSchema, req.body);
 
     const wantsChange =
-      ['email', 'fullName', 'role', 'isActive'].some((key) => body[key] !== undefined) ||
-      body.resetPassword === true;
+      ['email', 'fullName', 'role', 'isActive', 'studentNo'].some(
+        (key) => body[key] !== undefined,
+      ) || body.resetPassword === true;
     if (!wantsChange) {
       throw new AppError(400, 'VALIDATION', 'There is nothing to change.', {
         _form: 'Change at least one field.',
@@ -124,9 +183,36 @@ export function createAdminUsersRouter({ users, passwords, audit }) {
       throw new AppError(409, 'SELF_LOCKOUT', 'Use Change password to change your own password.');
     }
 
+    const role = body.role ?? before.role;
+    const changes = { ...body };
+    let newLink; // the student record this save links the account to
     let after;
     try {
-      after = await users.update(id, body);
+      after = await withTransaction(pool, async (db) => {
+        if (role === 'student') {
+          const current = await linkedRecord(db, id);
+          const typed = body.studentNo && readStudentNo(body.studentNo).studentNo;
+          if (typed && typed !== current?.studentNo) {
+            newLink = await findLinkableStudent(db, body.studentNo, { userId: id, lock: true });
+            changes.fullName = newLink.fullName;
+          } else if (current) {
+            delete changes.fullName; // a linked account keeps the name on the class record
+          } else if (before.role !== 'student') {
+            throw new AppError(400, 'VALIDATION', 'Check the fields marked below.', {
+              studentNo: 'Enter the student number.',
+            });
+          }
+        } else if (before.role === 'student') {
+          await unlinkStudent(db, id);
+        }
+
+        const updated = await createUsersService(db).update(id, changes);
+        if (newLink) {
+          await unlinkStudent(db, id);
+          await linkStudent(db, newLink.id, id);
+        }
+        return updated;
+      });
     } catch (err) {
       throw isEmailTaken(err) ? emailTakenError() : err;
     }
@@ -142,12 +228,14 @@ export function createAdminUsersRouter({ users, passwords, audit }) {
       });
 
     const changedFields = ['fullName', 'email', 'role'].filter(
-      (key) => body[key] !== undefined && body[key] !== before[key],
+      (key) => changes[key] !== undefined && changes[key] !== before[key],
     );
+    if (newLink) changedFields.push('studentNo');
     if (changedFields.length > 0) {
       await entry('user.update', {
         fields: changedFields,
         ...(roleChanges && { role: { from: before.role, to: after.role } }),
+        ...(newLink && { studentNo: newLink.studentNo }),
       });
     }
 

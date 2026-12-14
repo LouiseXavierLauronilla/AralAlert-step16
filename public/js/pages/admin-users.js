@@ -7,6 +7,7 @@ import { announce, clear, clearFormErrors, el, readForm, showFormErrors, withBus
 const ROLE_LABELS = { admin: 'Admin', adviser: 'Adviser', student: 'Student' };
 const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 const SEARCH_DELAY_MS = 250;
+const PREVIEW_DELAY_MS = 500;
 
 const me = await initLayout();
 
@@ -19,6 +20,10 @@ const userDialog = byId('user-dialog');
 const userForm = byId('user-form');
 const userSave = byId('user-save');
 
+const roleSelect = byId('user-role');
+const nameInput = byId('fullName');
+const numberInput = byId('studentNo');
+const preview = byId('student-preview');
 const confirmDialog = byId('confirm-dialog');
 const passwordDialog = byId('password-dialog');
 
@@ -95,6 +100,13 @@ function actionButton(label, person, onclick) {
   });
 }
 
+function linkedText({ role, linkedStudent }) {
+  if (role !== 'student') return '–';
+  if (!linkedStudent) return el('span', { class: 'badge badge--off', text: 'Not linked' });
+  const { studentNo, sectionCode } = linkedStudent;
+  return sectionCode ? `${studentNo} · ${sectionCode}` : studentNo;
+}
+
 function userRow(user) {
   const isMe = user.id === me.id;
   const actions = [actionButton('Edit', user.fullName, () => openUserDialog(user))];
@@ -118,6 +130,7 @@ function userRow(user) {
       el('div', { class: 'cell-sub', text: user.email }),
     ),
     el('td', { 'data-label': 'Role', text: ROLE_LABELS[user.role] ?? user.role }),
+    el('td', { 'data-label': 'Student' }, linkedText(user)),
     el(
       'td',
       { 'data-label': 'Status' },
@@ -152,7 +165,7 @@ function renderUsers(users) {
         el(
           'tr',
           {},
-          ['Name', 'Role', 'Status', 'Last sign-in', 'Actions'].map((title) =>
+          ['Name', 'Role', 'Linked student', 'Status', 'Last sign-in', 'Actions'].map((title) =>
             el('th', { scope: 'col', text: title }),
           ),
         ),
@@ -161,6 +174,88 @@ function renderUsers(users) {
     ),
   );
 }
+
+// ---- student number ------------------------------------------------------
+
+let previewTimer;
+let latestLookup = 0; // lets a slow older lookup be ignored
+let filledFromRecord = false;
+
+// Takes back a name a preview filled in, once that preview no longer applies.
+function restoreName() {
+  if (!filledFromRecord) return;
+  nameInput.value = editing?.fullName ?? '';
+  filledFromRecord = false;
+}
+
+function showNumberError(message) {
+  const box = byId('studentNo-error');
+  box.textContent = message;
+  box.hidden = !message;
+  if (message) {
+    numberInput.setAttribute('aria-invalid', 'true');
+    numberInput.setAttribute('aria-describedby', box.id);
+  } else {
+    numberInput.removeAttribute('aria-invalid');
+    numberInput.removeAttribute('aria-describedby');
+  }
+}
+
+// A student's name comes from the class list, so it cannot be typed. An older
+// account with no link yet keeps an editable name until a number is found.
+function lockName(locked) {
+  nameInput.readOnly = locked;
+  byId('fullName-hint').hidden = !locked;
+}
+
+const nameIsFixed = () => !editing || Boolean(editing.linkedStudent);
+
+function showStudentFields() {
+  const isStudent = roleSelect.value === 'student';
+  byId('student-fields').hidden = !isStudent;
+  numberInput.disabled = !isStudent; // a disabled field is not sent
+  lockName(isStudent && nameIsFixed());
+}
+
+async function lookUpStudent() {
+  const thisLookup = ++latestLookup;
+  const typed = numberInput.value.trim();
+  preview.textContent = '';
+  showNumberError('');
+  if (!typed) return;
+
+  const params = new URLSearchParams({ studentNo: typed });
+  if (editing) params.set('userId', editing.id);
+  try {
+    const { student } = await api.get(`/api/admin/students/lookup?${params}`);
+    if (thisLookup !== latestLookup) return;
+    preview.textContent = [student.fullName, student.sectionCode].filter(Boolean).join(' · ');
+    nameInput.value = student.fullName;
+    filledFromRecord = true;
+    lockName(true);
+  } catch (error) {
+    if (thisLookup !== latestLookup) return;
+    showNumberError(error.fields?.studentNo ?? error.message);
+  }
+}
+
+numberInput.addEventListener('input', () => {
+  latestLookup++; // whatever is on its way belongs to the old text
+  preview.textContent = '';
+  showNumberError('');
+  restoreName();
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(lookUpStudent, PREVIEW_DELAY_MS);
+});
+
+roleSelect.addEventListener('change', () => {
+  restoreName();
+  // A new student account has no typed name: it comes from the class list.
+  if (!editing && roleSelect.value === 'student') nameInput.value = '';
+  preview.textContent = '';
+  showStudentFields();
+  if (roleSelect.value === 'student' && numberInput.value.trim()) lookUpStudent();
+});
 
 // ---- create and edit -----------------------------------------------------
 
@@ -175,6 +270,12 @@ function openUserDialog(user) {
   byId('user-email').value = user?.email ?? '';
   byId('user-role').value = user?.role ?? 'adviser';
   byId('user-role').disabled = isMe; // an admin cannot demote themselves
+  clearTimeout(previewTimer);
+  latestLookup++;
+  filledFromRecord = false;
+  preview.textContent = '';
+  numberInput.value = user?.linkedStudent?.studentNo ?? '';
+  showStudentFields();
   byId('user-form-hint').textContent = user
     ? isMe
       ? 'You cannot change your own role.'
@@ -182,6 +283,7 @@ function openUserDialog(user) {
     : 'The system makes a temporary password. You will see it once, after you save.';
   userSave.textContent = user ? 'Save changes' : 'Create user';
   userDialog.showModal();
+  if (user?.linkedStudent) lookUpStudent();
 }
 
 byId('new-user').addEventListener('click', () => openUserDialog(null));

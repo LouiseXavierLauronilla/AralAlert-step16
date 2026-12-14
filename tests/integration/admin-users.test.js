@@ -109,6 +109,7 @@ describe.skipIf(!hasTestDb)('admin: manage users', () => {
         mustChangePassword: false,
         lastLoginAt: null,
         createdAt: expect.any(String),
+        linkedStudent: null,
       });
       expect(JSON.stringify(res.body)).not.toMatch(/\$2|password_?hash|passwordHash/);
     });
@@ -245,14 +246,14 @@ describe.skipIf(!hasTestDb)('admin: manage users', () => {
       const res = await patch({
         fullName: 'Tina T. Reyes',
         email: 'Tina@School.edu',
-        role: 'student',
+        role: 'admin',
       });
       expect(res.status).toBe(200);
       expect(res.body.user).toMatchObject({
         id: target.id,
         fullName: 'Tina T. Reyes',
         email: 'tina@school.edu',
-        role: 'student',
+        role: 'admin',
       });
     });
 
@@ -267,7 +268,7 @@ describe.skipIf(!hasTestDb)('admin: manage users', () => {
     it('applies a role change on that person’s very next request', async () => {
       const targetClient = await loggedInClient(app, target);
       await targetClient.get('/adviser/dashboard').expect(200);
-      await patch({ role: 'student' });
+      await patch({ role: 'admin' });
       await targetClient.get('/adviser/dashboard').expect(403);
     });
 
@@ -341,7 +342,7 @@ describe.skipIf(!hasTestDb)('admin: manage users', () => {
     });
 
     it('records each kind of change in the audit log', async () => {
-      await patch({ fullName: 'New Name', role: 'student' });
+      await patch({ fullName: 'New Name', role: 'admin' });
       await patch({ isActive: false });
       await patch({ isActive: true });
       await patch({ resetPassword: true });
@@ -354,7 +355,7 @@ describe.skipIf(!hasTestDb)('admin: manage users', () => {
       ]);
       expect(rows[0].details).toEqual({
         fields: ['fullName', 'role'],
-        role: { from: 'adviser', to: 'student' },
+        role: { from: 'adviser', to: 'admin' },
       });
       expect(rows.every((r) => r.user_id === admin.id && r.entity_id === String(target.id))).toBe(
         true,
