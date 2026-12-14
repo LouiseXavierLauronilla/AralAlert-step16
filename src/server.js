@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db.js';
 import { loadModelFromFile } from './ml/predictor.js';
+import { startupMessage } from './startup-message.js';
 
 const config = loadConfig();
 
@@ -34,7 +35,12 @@ const app = createApp({
 });
 
 const server = app.listen(config.port, () => {
-  console.log(`AralAlert listening on http://localhost:${config.port} (model v${model.version})`);
+  const lines = startupMessage({
+    port: config.port,
+    modelVersion: model.version,
+    isProduction: config.isProduction,
+  });
+  for (const line of lines) console.log(line);
 });
 
 // Render sends SIGTERM when it replaces the server; finish open requests, then close the database.
