@@ -1,9 +1,52 @@
-// Member 2: the model report API goes here (for example GET /api/model/report,
-// read from the active row of model_versions). Already mounted at /api/model for
-// advisers and admins.
+// What the active model was trained on and how well it did. Read from its row in
+// model_versions, so the page always describes the model that scores students.
 
 import { Router } from 'express';
+import { AppError } from '../../middleware/errors.js';
+import { FEATURES } from '../../ml/config.js';
 
-export function createModelReportRouter() {
-  return Router();
+const labelFor = (name) => FEATURES.find((f) => f.name === name)?.label ?? name;
+
+export function createModelReportRouter({ pool }) {
+  const router = Router();
+
+  router.get('/report', async (req, res) => {
+    const { rows } = await pool.query(
+      'SELECT version, algorithm, model_json AS model FROM model_versions WHERE is_active',
+    );
+    if (!rows[0]) {
+      throw new AppError(404, 'NO_ACTIVE_MODEL', 'No AI model is active yet. Run npm run seed.');
+    }
+    const { version, algorithm, model } = rows[0];
+    const { dataset, metrics } = model;
+
+    res.json({
+      version,
+      algorithm,
+      trainedAt: model.trainedAt,
+      synthetic: dataset.name.startsWith('synthetic'),
+      dataset: {
+        name: dataset.name,
+        rows: dataset.trainRows + dataset.testRows,
+        trainRows: dataset.trainRows,
+        testRows: dataset.testRows,
+        duplicatesRemoved: dataset.duplicatesRemoved,
+      },
+      labels: model.labels,
+      test: metrics.test,
+      baseline: {
+        algorithm: metrics.baseline.algorithm,
+        accuracy: metrics.baseline.test.accuracy,
+        macroF1: metrics.baseline.test.macroF1,
+        atRiskRecall: metrics.baseline.test.perClass['At-Risk'].recall,
+      },
+      targets: model.targets,
+      confusionMatrix: metrics.test.confusionMatrix,
+      importance: [...model.featureImportance]
+        .sort((a, b) => b.importance - a.importance)
+        .map((f) => ({ label: labelFor(f.feature), importance: f.importance })),
+    });
+  });
+
+  return router;
 }

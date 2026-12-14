@@ -1,0 +1,188 @@
+// What the active model learned from, its test scores, and what we do not claim.
+
+import { api } from '../api.js';
+import { initLayout } from '../layout.js';
+import { announce, el } from '../ui.js';
+import { percent, riskBadge } from './risk.js';
+
+const box = document.getElementById('report');
+
+const block = (title, ...children) =>
+  el('section', { class: 'block' }, el('h2', { text: title }), ...children);
+
+const table = (headings, rows) =>
+  el(
+    'div',
+    { class: 'table-scroll' },
+    el(
+      'table',
+      { class: 'data-table report-table' },
+      el(
+        'thead',
+        {},
+        el(
+          'tr',
+          {},
+          headings.map((text) => el('th', { scope: 'col', text })),
+        ),
+      ),
+      el('tbody', {}, rows),
+    ),
+  );
+
+const row = (head, ...cells) =>
+  el(
+    'tr',
+    {},
+    el('th', { scope: 'row' }, head),
+    cells.map((c) => el('td', { text: c })),
+  );
+
+const score = (n) => n.toFixed(3);
+
+function banner(report) {
+  if (!report.synthetic) return null;
+  return el('p', {
+    class: 'banner',
+    text: `Prototype. This model was trained on ${report.dataset.rows.toLocaleString('en-US')} computer-generated student records. Its scores show how well it learned those records, not how well it predicts real CTU students.`,
+  });
+}
+
+function data({ dataset, version, algorithm, trainedAt }) {
+  return block(
+    'Training data',
+    el('p', {
+      text: `${dataset.name}: ${dataset.rows.toLocaleString('en-US')} records after removing ${dataset.duplicatesRemoved} duplicates. ${dataset.trainRows.toLocaleString('en-US')} were used for training and ${dataset.testRows} were kept aside for testing.`,
+    }),
+    el('p', {
+      class: 'note',
+      text: `Model version ${version}, ${algorithm === 'RandomForest' ? 'Random Forest' : algorithm}, trained on ${new Date(trainedAt).toLocaleDateString('en-PH', { dateStyle: 'medium' })}. Our own code, running inside this server. No outside AI service.`,
+    }),
+  );
+}
+
+function scores({ test, targets, baseline }) {
+  const met = (t) => (t.met ? 'Met' : 'Not met');
+  return block(
+    'Test results',
+    table(
+      ['Score', 'Our model', 'Target', 'Result', 'Simple baseline'],
+      [
+        row(
+          'Macro F1',
+          score(test.macroF1),
+          targets.macroF1.target.toFixed(2),
+          met(targets.macroF1),
+          score(baseline.macroF1),
+        ),
+        row(
+          'At-Risk students caught (recall)',
+          `${(targets.atRiskRecall.value * 100).toFixed(1)}%`,
+          percent(targets.atRiskRecall.target),
+          met(targets.atRiskRecall),
+          `${(baseline.atRiskRecall * 100).toFixed(1)}%`,
+        ),
+        row(
+          'Accuracy',
+          `${(test.accuracy * 100).toFixed(1)}%`,
+          'None',
+          '',
+          `${(baseline.accuracy * 100).toFixed(1)}%`,
+        ),
+      ],
+    ),
+    el('p', { class: 'note', text: 'The baseline is a Logistic Regression on the same test set.' }),
+  );
+}
+
+function perLevel({ test, labels }) {
+  return block(
+    'Results by risk level',
+    table(
+      ['Level', 'Precision', 'Recall', 'F1', 'Test records'],
+      labels.map((level) => {
+        const c = test.perClass[level];
+        return row(
+          riskBadge(level),
+          score(c.precision),
+          score(c.recall),
+          score(c.f1),
+          String(c.support),
+        );
+      }),
+    ),
+  );
+}
+
+function confusion({ confusionMatrix, labels }) {
+  return block(
+    'Confusion matrix',
+    el('p', {
+      class: 'note',
+      text: 'Each row is the true level. Each column is what the model said. Shaded cells are correct.',
+    }),
+    table(
+      ['True level', ...labels],
+      confusionMatrix.map((counts, i) =>
+        el(
+          'tr',
+          {},
+          el('th', { scope: 'row' }, riskBadge(labels[i])),
+          counts.map((n, j) => el('td', { class: i === j ? 'hit' : undefined, text: String(n) })),
+        ),
+      ),
+    ),
+  );
+}
+
+function importance({ importance: inputs }) {
+  const top = Math.max(...inputs.map((i) => i.importance));
+  return block(
+    'Most important inputs',
+    el('p', {
+      class: 'note',
+      text: 'How much the test score drops when an input is shuffled. Near zero means the model hardly uses it.',
+    }),
+    el(
+      'div',
+      { class: 'importance' },
+      inputs.flatMap((i) => [
+        el('span', { text: i.label }),
+        el('progress', { max: top, value: Math.max(i.importance, 0), 'aria-label': i.label }),
+        el('span', { text: score(i.importance) }),
+      ]),
+    ),
+  );
+}
+
+const limits = () =>
+  block(
+    'What we do not claim',
+    el(
+      'ul',
+      { class: 'plain-list' },
+      [
+        'That these scores hold for real CTU students.',
+        'That the reasons shown for a student are the causes of their grades.',
+        'That a risk level is a grade or a final judgement. The adviser decides what to do.',
+      ].map((text) => el('li', { text })),
+    ),
+  );
+
+await initLayout();
+try {
+  const report = await api.get('/api/model/report');
+  box.replaceChildren(
+    ...[
+      banner(report),
+      data(report),
+      scores(report),
+      perLevel(report),
+      confusion(report),
+      importance(report),
+      limits(),
+    ].filter(Boolean),
+  );
+} catch (error) {
+  announce(error.message, { error: true });
+}

@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/layout.css" />
     <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/pages/risk.css" />
+    <link rel="stylesheet" href="/css/pages/adviser-worklist.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to the page</a>
@@ -25,11 +27,20 @@
     <main class="wrap app-main" id="main">
       <div class="page-head">
         <div>
-          <h1>Dashboard</h1>
-          <p>Adviser</p>
+          <h1>Worklist</h1>
+          <p>Your students this term. The ones who need help come first.</p>
         </div>
+        <label class="filter"
+          >Section
+          <select id="section-filter">
+            <option value="">All sections</option>
+          </select></label
+        >
       </div>
-      <p>Your sections and the students who need help will appear here once students are added.</p>
+
+      <p class="status-line" id="status" role="status"></p>
+      <ul class="counts" id="counts" aria-label="Students by risk level"></ul>
+      <div id="worklist"></div>
     </main>
     <noscript>
       <p class="wrap app-main">
@@ -37,6 +48,6 @@
       </p>
     </noscript>
 
-    <script type="module" src="/js/pages/home.js"></script>
+    <script type="module" src="/js/pages/adviser-worklist.js"></script>
   </body>
 </html>

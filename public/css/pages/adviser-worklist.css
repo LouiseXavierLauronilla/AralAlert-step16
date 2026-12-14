@@ -1,0 +1,62 @@
+/* Worklist: counts per level, the section filter and one row per student. */
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filter select {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.student-name {
+  display: block;
+  font-weight: 700;
+}
+
+/* On a phone each student becomes a block, so nothing scrolls sideways. */
+@media (width < 48rem) {
+  .worklist thead {
+    display: none;
+  }
+
+  .worklist,
+  .worklist tbody,
+  .worklist tr,
+  .worklist td {
+    display: block;
+  }
+
+  .worklist tr {
+    padding-block: var(--space-3);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .worklist td {
+    padding: var(--space-1) 0;
+    border: 0;
+  }
+
+  .worklist td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+}

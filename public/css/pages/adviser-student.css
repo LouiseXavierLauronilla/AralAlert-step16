@@ -1,0 +1,43 @@
+/* One student: the result, the vote bars and this term's inputs. */
+
+.result-level {
+  font-size: var(--text-xl);
+}
+
+.votes {
+  display: grid;
+  grid-template-columns: max-content minmax(6rem, 20rem) max-content;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.votes progress {
+  width: 100%;
+}
+
+.plain-list {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2em;
+}
+
+.plain-list li + li {
+  margin-top: var(--space-2);
+}
+
+.inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.inputs dt {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.inputs dd {
+  font-weight: 700;
+}

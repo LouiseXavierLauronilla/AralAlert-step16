@@ -1,0 +1,106 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { insertPrediction, insertSection, insertStudent, insertTerm } from '../helpers/adviser.js';
+import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
+import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
+
+describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
+  let pool;
+  let app;
+  let adviser;
+  let client;
+  let termId;
+  let sectionId;
+
+  const worklist = async () => (await client.get('/api/adviser/worklist')).body.students;
+  const student = (lastName) => insertStudent(pool, { sectionId, termId, lastName });
+
+  beforeAll(async () => {
+    pool = await createTestPool();
+  });
+  afterAll(async () => {
+    await pool.end();
+  });
+  beforeEach(async () => {
+    await resetData(pool);
+    app = createTestApp(pool, { loginRateLimit: { limit: 1000 } });
+    adviser = await insertUser(pool, { role: 'adviser' });
+    client = await loggedInClient(app, adviser);
+    termId = await insertTerm(pool);
+    sectionId = await insertSection(pool, { code: 'BSIT-3A', adviserId: adviser.id, termId });
+  });
+
+  it('lists At-Risk first, then Average, Good, Excellent, then unscored', async () => {
+    for (const [name, riskLevel] of [
+      ['Excellent', 'Excellent'],
+      ['Average', 'Average'],
+      ['AtRisk', 'At-Risk'],
+      ['Good', 'Good'],
+    ]) {
+      await insertPrediction(pool, await student(name), { riskLevel });
+    }
+    await student('Unscored');
+
+    const list = await worklist();
+    expect(list.map((s) => s.lastName)).toEqual([
+      'AtRisk',
+      'Average',
+      'Good',
+      'Excellent',
+      'Unscored',
+    ]);
+    expect(list[4]).toMatchObject({ riskLevel: null, topReason: null, action: null });
+  });
+
+  it('puts the higher At-Risk share first inside one level', async () => {
+    await insertPrediction(pool, await student('Lower'), { riskLevel: 'At-Risk', atRisk: 0.55 });
+    await insertPrediction(pool, await student('Higher'), { riskLevel: 'At-Risk', atRisk: 0.91 });
+    expect((await worklist()).map((s) => s.lastName)).toEqual(['Higher', 'Lower']);
+  });
+
+  it('uses only the newest prediction, with its first reason and action', async () => {
+    const one = await student('Cruz');
+    await insertPrediction(pool, one, { riskLevel: 'At-Risk', createdAt: '2026-12-01T00:00:00Z' });
+    await insertPrediction(pool, one, {
+      riskLevel: 'Average',
+      atRisk: 0.3,
+      factors: ['First reason.', 'Second reason.'],
+      actions: ['First action.', 'Second action.'],
+      lowConfidence: true,
+    });
+
+    const list = await worklist();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      id: one.id,
+      sectionCode: 'BSIT-3A',
+      riskLevel: 'Average',
+      atRiskShare: 0.3,
+      topReason: 'First reason.',
+      action: 'First action.',
+      lowConfidence: true,
+    });
+  });
+
+  it("leaves out other advisers' students and old terms", async () => {
+    await student('Mine');
+    const other = await insertUser(pool, { role: 'adviser' });
+    const theirs = await insertSection(pool, { code: 'BSCS-2A', adviserId: other.id, termId });
+    await insertStudent(pool, { sectionId: theirs, termId, lastName: 'Theirs' });
+    const oldTerm = await insertTerm(pool, { schoolYear: '2025-2026', isCurrent: false });
+    const old = await insertSection(pool, {
+      code: 'BSIT-2A',
+      adviserId: adviser.id,
+      termId: oldTerm,
+    });
+    await insertStudent(pool, { sectionId: old, termId: oldTerm, lastName: 'Old' });
+
+    expect((await worklist()).map((s) => s.lastName)).toEqual(['Mine']);
+  });
+
+  it('answers 401 to a visitor and 403 to an admin', async () => {
+    const visitor = await newClient(app);
+    expect((await visitor.get('/api/adviser/worklist')).status).toBe(401);
+    const admin = await loggedInClient(app, await insertUser(pool, { role: 'admin' }));
+    expect((await admin.get('/api/adviser/worklist')).status).toBe(403);
+  });
+});

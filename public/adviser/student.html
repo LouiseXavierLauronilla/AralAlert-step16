@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="/css/base.css" />
     <link rel="stylesheet" href="/css/layout.css" />
     <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/pages/risk.css" />
+    <link rel="stylesheet" href="/css/pages/adviser-student.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to the page</a>
@@ -23,13 +25,19 @@
     </header>
 
     <main class="wrap app-main" id="main">
+      <p><a href="/adviser/dashboard">Back to the worklist</a></p>
       <div class="page-head">
         <div>
-          <h1>Student</h1>
-          <p>Adviser</p>
+          <h1 id="student-name">Student</h1>
+          <p id="student-meta"></p>
         </div>
       </div>
-      <p>The student page is being built.</p>
+
+      <p class="status-line" id="status" role="status"></p>
+      <div id="student"></div>
+
+      <!-- Member 3: the follow-up log goes here. -->
+      <section class="block" id="follow-ups"></section>
     </main>
     <noscript>
       <p class="wrap app-main">
@@ -37,6 +45,6 @@
       </p>
     </noscript>
 
-    <script type="module" src="/js/pages/home.js"></script>
+    <script type="module" src="/js/pages/adviser-student.js"></script>
   </body>
 </html>

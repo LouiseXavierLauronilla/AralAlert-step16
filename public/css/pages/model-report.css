@@ -1,0 +1,36 @@
+/* Model report: the honesty banner, score table, confusion matrix and inputs. */
+
+.banner {
+  max-width: 48rem;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--alert);
+  background: var(--alert-wash);
+  font-weight: 700;
+}
+
+.report-table {
+  width: auto;
+}
+
+.report-table td.hit {
+  background: var(--paper-ruled);
+  font-weight: 700;
+}
+
+.importance {
+  display: grid;
+  grid-template-columns: max-content minmax(6rem, 20rem) max-content;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.importance progress {
+  width: 100%;
+}
+
+.plain-list {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2em;
+}
