@@ -1,0 +1,74 @@
+/* Follow-up log: the note form and the history under it. */
+
+.followup-form {
+  max-width: 40rem;
+  margin-top: var(--space-4);
+}
+
+.followup-form textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.followup-form textarea[aria-invalid='true'] {
+  border-color: var(--alert);
+  background: var(--alert-wash);
+}
+
+.followup-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.followup-pair .field {
+  flex: 1 1 12rem;
+  align-content: start;
+}
+
+.followup-pair .field + .field {
+  margin-top: 0;
+}
+
+.followup-list {
+  max-width: 48rem;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.followup-list li {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.followup-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.followup-head select {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--ink-soft);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+/* Keeps the line breaks the adviser typed; long words must not widen a phone. */
+.followup-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
