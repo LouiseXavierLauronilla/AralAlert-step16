@@ -26,6 +26,13 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
     });
   });
 
+  describe('the landing page', () => {
+    it('is not stored by the browser, because a signed-in person is sent elsewhere', async () => {
+      const res = await request(app).get('/');
+      expect(res.headers['cache-control']).toBe('no-store');
+    });
+  });
+
   describe('a visitor who is not signed in', () => {
     it.each([
       '/admin/users',
@@ -87,6 +94,17 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       expect(res.headers.location).toBe(home);
     });
 
+    it.each([
+      ['admin', '/admin/dashboard'],
+      ['adviser', '/adviser/dashboard'],
+      ['student', '/student/status'],
+    ])('as %s, the logo (the landing page /) goes straight to %s', async (role, home) => {
+      const client = await loggedInClient(app, await insertUser(pool, { role }));
+      const res = await client.get('/');
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(home);
+    });
+
     it('may open the change-password page', async () => {
       const client = await loggedInClient(app, await insertUser(pool, { role: 'student' }));
       expect((await client.get('/change-password')).status).toBe(200);
@@ -112,7 +130,7 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
   });
 
   describe('someone who has to choose a new password', () => {
-    it.each(['/admin/users', '/admin/dashboard', '/login'])(
+    it.each(['/admin/users', '/admin/dashboard', '/login', '/'])(
       'is sent from %s to the change-password page',
       async (path) => {
         const user = await insertUser(pool, { role: 'admin', mustChangePassword: true });

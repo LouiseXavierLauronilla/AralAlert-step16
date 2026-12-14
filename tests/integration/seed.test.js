@@ -80,6 +80,66 @@ describe.skipIf(!hasTestDb)('seed', () => {
       }
     });
 
+    it('keeps the password an existing demo account already has', async () => {
+      await seed(pool, options);
+      const summary = await seed(pool, { ...options, demoPassword: 'a different demo password' });
+      const user = await userByEmail('adviser@aralalert.test');
+      expect(await passwords.verify(DEMO_PASSWORD, user.password_hash)).toBe(true);
+      expect(summary.demoPasswordsReset).toBe(0);
+    });
+
+    it('sets the new demo password on the demo accounts when resetDemoPasswords is on', async () => {
+      await seed(pool, options);
+      const newPassword = 'my own demo password';
+      await pool.query(`UPDATE users SET must_change_password = true WHERE role = 'adviser'`);
+
+      const summary = await seed(pool, {
+        ...options,
+        adminPassword: 'not used for an existing admin',
+        demoPassword: newPassword,
+        resetDemoPasswords: true,
+      });
+
+      expect(summary.demoPasswordsReset).toBe(3);
+      for (const email of [
+        'adviser@aralalert.test',
+        'adviser2@aralalert.test',
+        'student@aralalert.test',
+      ]) {
+        const user = await userByEmail(email);
+        expect(await passwords.verify(newPassword, user.password_hash), email).toBe(true);
+        expect(user.must_change_password, email).toBe(false);
+      }
+      const admin = await userByEmail('admin@aralalert.test');
+      expect(await passwords.verify(ADMIN_PASSWORD, admin.password_hash)).toBe(true);
+    });
+
+    it('signs the demo accounts out when their password is reset, and nobody else', async () => {
+      await seed(pool, options);
+      const adviser = await userByEmail('adviser@aralalert.test');
+      const admin = await userByEmail('admin@aralalert.test');
+      for (const [sid, userId] of [
+        ['adviser-session', adviser.id],
+        ['admin-session', admin.id],
+      ]) {
+        await pool.query(
+          `INSERT INTO session (sid, sess, expire) VALUES ($1, $2, now() + interval '1 day')`,
+          [sid, JSON.stringify({ userId })],
+        );
+      }
+
+      await seed(pool, { ...options, resetDemoPasswords: true });
+
+      const left = (await pool.query('SELECT sid FROM session')).rows.map((row) => row.sid);
+      expect(left).toEqual(['admin-session']);
+    });
+
+    it('refuses to reset demo passwords when the demo accounts are left out', async () => {
+      await expect(
+        seed(pool, { ...options, includeDemo: false, resetDemoPasswords: true }),
+      ).rejects.toThrow(/demo/i);
+    });
+
     it('can be left out', async () => {
       const summary = await seed(pool, { ...options, includeDemo: false });
       expect(await count('users')).toBe(1);

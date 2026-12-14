@@ -32,6 +32,10 @@ Set `ADMIN_INITIAL_PASSWORD` in `.env` before `npm run seed` (10 or more charact
 up; no real grades are used. Use `npm run seed -- --no-demo` to skip them, and deactivate them
 under Admin > Users when the demo is over.
 
+The password is only set when an account is created. If the demo accounts already exist and you
+want your own `DEMO_PASSWORD` on them, run `npm run seed -- --reset-demo-passwords`. It also signs
+those accounts out. It never touches the admin account.
+
 | Email                     | Role    | What you see                                      |
 | ------------------------- | ------- | ------------------------------------------------- |
 | `admin@aralalert.test`    | Admin   | Users page (create, edit, deactivate, reset)      |

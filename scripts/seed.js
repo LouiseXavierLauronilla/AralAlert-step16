@@ -2,6 +2,9 @@
 // and model version 1. Safe to run again.
 //   npm run seed                 everything
 //   npm run seed -- --no-demo    only the admin account, the term and the model
+//   npm run seed -- --reset-demo-passwords
+//                                puts the DEMO_PASSWORD from .env on the demo accounts that
+//                                already exist (the seed never changes their passwords otherwise)
 // Settings come from .env: DATABASE_URL, ADMIN_INITIAL_PASSWORD, and optionally
 // ADMIN_EMAIL, DEMO_PASSWORD and BCRYPT_COST.
 
@@ -19,6 +22,9 @@ function report(summary, adminEmail) {
     'Seed finished.',
     line('admin account', `${made(summary.admin)} (${adminEmail})`),
     line('demo accounts', `${summary.demoUsers} created`),
+    ...(summary.demoPasswordsReset > 0
+      ? [line('demo passwords', `reset for ${summary.demoPasswordsReset} accounts`)]
+      : []),
     line('term', `2026-2027 1st semester, ${made(summary.term)}`),
     line('sections', `${summary.sections} created`),
     line('students', `${summary.students} created`),
@@ -36,7 +42,16 @@ function report(summary, adminEmail) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { 'no-demo': { type: 'boolean', default: false } } });
+  const { values } = parseArgs({
+    options: {
+      'no-demo': { type: 'boolean', default: false },
+      'reset-demo-passwords': { type: 'boolean', default: false },
+    },
+  });
+  if (values['reset-demo-passwords'] && values['no-demo']) {
+    console.error('--reset-demo-passwords cannot be used with --no-demo.');
+    return 1;
+  }
   const config = loadConfig();
   if (!config.databaseUrl) {
     console.error('DATABASE_URL is not set. Copy .env.example to .env and fill it in.');
@@ -51,6 +66,7 @@ async function main() {
       adminPassword: process.env.ADMIN_INITIAL_PASSWORD,
       demoPassword: process.env.DEMO_PASSWORD || undefined,
       includeDemo: !values['no-demo'],
+      resetDemoPasswords: values['reset-demo-passwords'],
       bcryptCost: config.bcryptCost,
     });
     console.log(report(summary, adminEmail));

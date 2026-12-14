@@ -3,7 +3,8 @@
 //
 // A page is one of:
 //   public                    anyone (no flag)
-//   guestOnly: true           only people who are not signed in (the login page)
+//   guestOnly: true           only people who are not signed in (the landing page and the
+//                             login page); anyone signed in is sent to their own home page
 //   signedIn: true            any signed-in user
 //   roles: ['admin', ...]     signed-in users with one of these roles
 // allowPasswordChange lets someone with a temporary password open the page.
@@ -15,7 +16,7 @@ import { AppError } from '../middleware/errors.js';
 import { PUBLIC_DIR } from '../paths.js';
 
 export const PAGES = [
-  { path: '/', file: 'index.html' },
+  { path: '/', file: 'index.html', guestOnly: true },
   { path: '/login', file: 'login.html', guestOnly: true },
   {
     path: '/change-password',

@@ -75,6 +75,30 @@ describe.skipIf(!hasTestDb)('npm run seed against PostgreSQL', () => {
     expect(again.stdout).toMatch(/students:\s+0 created/);
   });
 
+  it('sets your own demo password on the existing demo accounts with --reset-demo-passwords', async () => {
+    expect(runSeed(env).status).toBe(0);
+    const before = await pool.query(
+      `SELECT password_hash FROM users WHERE email = 'adviser@aralalert.test'`,
+    );
+
+    const own = 'cli my own demo password';
+    const result = runSeed({ ...env, DEMO_PASSWORD: own }, ['--reset-demo-passwords']);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/demo passwords:\s+reset for 3 accounts/);
+    expect(result.stdout).not.toContain(own);
+    const after = await pool.query(
+      `SELECT password_hash FROM users WHERE email = 'adviser@aralalert.test'`,
+    );
+    expect(after.rows[0].password_hash).not.toBe(before.rows[0].password_hash);
+  });
+
+  it('says so when --reset-demo-passwords is combined with --no-demo', async () => {
+    const result = runSeed(env, ['--no-demo', '--reset-demo-passwords']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/--reset-demo-passwords cannot be used with --no-demo/);
+  });
+
   it('leaves out the demo accounts and students with --no-demo', async () => {
     const result = runSeed(env, ['--no-demo']);
     expect(result.status, result.stderr).toBe(0);

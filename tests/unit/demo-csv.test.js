@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseClassCsv } from '../../src/import/class-csv.js';
+import { loadModelFromFile } from '../../src/ml/predictor.js';
 import { ROOT_DIR } from '../../src/paths.js';
+import { scoreRecord } from '../../src/services/scoring.js';
 import { buildDemoFiles } from '../../scripts/make-demo-csv.js';
 
 const read = (name) => readFileSync(path.join(ROOT_DIR, 'demo', name), 'utf8');
@@ -35,5 +37,29 @@ describe('demo class files', () => {
     expect(
       two.filter((r, i) => r.record.quiz_avg !== one[i].record.quiz_avg).length,
     ).toBeGreaterThan(3);
+  });
+
+  it('week 2 shows the list being rebuilt: some students recover, some slip, midterm grades arrive', async () => {
+    const model = await loadModelFromFile(path.join(ROOT_DIR, 'models', 'model-v1.json'));
+    const levels = (name) =>
+      parseClassCsv(read(name)).rows.map((r) => scoreRecord(model, r.record).riskLevel);
+    const order = { Excellent: 0, Good: 1, Average: 2, 'At-Risk': 3 };
+    const one = levels('BSIT-3C-week1.csv');
+    const two = levels('BSIT-3C-week2.csv');
+
+    const recovered = one.filter((level, i) => order[two[i]] < order[level]).length;
+    const slipped = one.filter((level, i) => order[two[i]] > order[level]).length;
+    expect(recovered).toBeGreaterThanOrEqual(3);
+    expect(slipped).toBeGreaterThanOrEqual(3);
+    expect(two.filter((level) => level === 'At-Risk').length).toBeGreaterThan(0);
+
+    const blanksBefore = parseClassCsv(read('BSIT-3C-week1.csv')).rows.filter(
+      (r) => r.record.midterm_grade == null,
+    );
+    const blanksAfter = parseClassCsv(read('BSIT-3C-week2.csv')).rows.filter(
+      (r) => r.record.midterm_grade == null,
+    );
+    expect(blanksBefore.length).toBeGreaterThan(0);
+    expect(blanksAfter).toHaveLength(0);
   });
 });

@@ -1,7 +1,7 @@
 // Makes the demo class files in demo/ (all students are made up):
 //   BSIT-3C-week1.csv                  a clean file for a new section
 //   BSIT-3C-week1-one-wrong-row.csv    the same file with one bad value, to show the error list
-//   BSIT-3C-week2.csv                  the same students a week later, to show the list being rebuilt
+//   BSIT-3C-week2.csv                  the same students a week later: some recover, some slip
 //
 // Usage: node scripts/make-demo-csv.js
 
@@ -18,6 +18,35 @@ import { generateDataset } from './generate-dataset.js';
 const SEED = 3030; // not the training seed (2026) or the seed-data seed (2027)
 const MIX = { Excellent: 5, Good: 10, Average: 8, 'At-Risk': 7 };
 const WRONG_ROW_INDEX = 5; // the sixth student gets an attendance of 140%
+
+// Position in week 1 -> how far the student's numbers move (positive recovers, negative slips).
+const WEEK2_CHANGES = new Map([
+  [3, 2],
+  [6, 1],
+  [13, 1],
+  [1, 1],
+  [4, -2],
+  [9, -2],
+  [12, -1],
+  [0, -1],
+  [14, -1],
+]);
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const round = (value, places) => Number(value.toFixed(places));
+
+function shiftInputs(row, steps) {
+  const next = { ...row };
+  next.attendance_rate = round(clamp(row.attendance_rate + 10 * steps, 0, 100), 1);
+  next.study_hours_week = round(clamp(row.study_hours_week + 3 * steps, 0, 40), 1);
+  next.quiz_avg = round(clamp(row.quiz_avg + 8 * steps, 0, 100), 1);
+  next.activity_avg = round(clamp(row.activity_avg + 8 * steps, 0, 100), 1);
+  next.prelim_grade = round(clamp(row.prelim_grade - 0.4 * steps, 1, 5), 2);
+  if (row.midterm_grade !== '' && row.midterm_grade != null) {
+    next.midterm_grade = round(clamp(row.midterm_grade - 0.4 * steps, 1, 5), 2);
+  }
+  return next;
+}
 
 const COLUMNS = [...ID_COLUMNS, ...FEATURE_NAMES];
 const toCsv = (rows) =>
@@ -48,16 +77,13 @@ export function buildDemoFiles() {
     };
   });
 
-  // A week later: a few students slip, a few recover, and midterm grades arrive.
+  // A week later, so the list changes when it is rebuilt: a few students recover, a few
+  // slip (by position in week 1, all numbers made up), and the missing midterm grades arrive.
   const week2 = week1.map((row, i) => {
-    const next = { ...row };
-    if (i % 5 === 0) {
-      next.attendance_rate = Number(Math.max(0, row.attendance_rate - 18).toFixed(1));
-      next.quiz_avg = Number(Math.max(0, row.quiz_avg - 12).toFixed(1));
-    } else if (i % 7 === 0) {
-      next.attendance_rate = Number(Math.min(100, row.attendance_rate + 8).toFixed(1));
-      next.quiz_avg = Number(Math.min(100, row.quiz_avg + 6).toFixed(1));
-    }
+    const change = WEEK2_CHANGES.get(i);
+    const next = change ? shiftInputs(row, change) : { ...row };
+    if (next.midterm_grade === '' || next.midterm_grade == null)
+      next.midterm_grade = row.prelim_grade;
     return next;
   });
 

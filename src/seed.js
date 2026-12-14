@@ -153,6 +153,14 @@ async function ensureUser(db, passwords, { email, fullName, role, password, must
   return { id: rows[0].id, created: true };
 }
 
+async function resetPassword(db, userId, passwordHash) {
+  await db.query(
+    'UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1',
+    [userId, passwordHash],
+  );
+  await db.query(`DELETE FROM session WHERE sess->>'userId' = $1::text`, [userId]);
+}
+
 function requirePassword(name, value, email) {
   if (!value) {
     throw new Error(`${name} is not set. Put it in .env (see .env.example) and run again.`);
@@ -172,10 +180,14 @@ export async function seed(
     adminPassword,
     demoPassword = DEFAULT_DEMO_PASSWORD,
     includeDemo = true,
+    resetDemoPasswords = false,
     bcryptCost = 12,
     modelPath = path.join(ROOT_DIR, 'models', 'model-v1.json'),
   } = {},
 ) {
+  if (resetDemoPasswords && !includeDemo) {
+    throw new Error('--reset-demo-passwords cannot be used with --no-demo.');
+  }
   const passwords = createPasswordService({ cost: bcryptCost });
   const email = adminEmail.trim().toLowerCase();
   const bundle = JSON.parse(await readFile(modelPath, 'utf8'));
@@ -185,6 +197,7 @@ export async function seed(
     const summary = {
       admin: 'exists',
       demoUsers: 0,
+      demoPasswordsReset: 0,
       term: 'exists',
       sections: 0,
       students: 0,
@@ -228,25 +241,32 @@ export async function seed(
 
     // ---- demo people, sections, students
     if (includeDemo) {
-      const adviserIds = {};
-      for (const [key, adviser] of Object.entries(DEMO_ADVISERS)) {
+      // The seed leaves existing accounts alone. Only when asked does it put the
+      // current DEMO_PASSWORD on the demo accounts (and sign them out).
+      const demoHash = resetDemoPasswords ? await passwords.hash(demoPassword) : null;
+      const demoAccount = async (account) => {
         const user = await ensureUser(db, passwords, {
-          ...adviser,
-          role: 'adviser',
+          ...account,
           password: demoPassword,
           mustChangePassword: false,
         });
-        adviserIds[key] = user.id;
         if (user.created) summary.demoUsers++;
+        else if (resetDemoPasswords) {
+          await resetPassword(db, user.id, demoHash);
+          summary.demoPasswordsReset++;
+        }
+        return user;
+      };
+
+      const adviserIds = {};
+      for (const [key, adviser] of Object.entries(DEMO_ADVISERS)) {
+        adviserIds[key] = (await demoAccount({ ...adviser, role: 'adviser' })).id;
       }
-      const studentUser = await ensureUser(db, passwords, {
+      const studentUser = await demoAccount({
         email: DEMO_STUDENT.email,
         fullName: `${DEMO_STUDENT.firstName} ${DEMO_STUDENT.lastName}`,
         role: 'student',
-        password: demoPassword,
-        mustChangePassword: false,
       });
-      if (studentUser.created) summary.demoUsers++;
 
       const sectionIds = {};
       for (const section of SECTIONS) {
