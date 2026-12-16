@@ -1,4 +1,4 @@
-// Admin: list, create and edit accounts, deactivate them, reset passwords.
+// Admin: list, create and edit accounts, deactivate them, reset passwords, delete them.
 // Passwords are never chosen by the admin. The system makes a temporary one,
 // shows it once, and the person must replace it at first sign-in.
 
@@ -18,6 +18,7 @@ import {
   readStudentNo,
   unlinkStudent,
 } from '../../../services/student-accounts.js';
+import { deleteUser, getDeleteCheck } from '../../../services/user-delete.js';
 import { createUsersService, toAdminUser } from '../../../services/users.js';
 
 const emailField = z
@@ -64,6 +65,11 @@ const lookupSchema = z.object({
 const listQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   role: roleField.optional(),
+});
+
+const deleteSchema = z.object({
+  confirm: z.literal(true, { error: 'Confirm this delete.' }),
+  confirmClassRecords: z.boolean({ error: 'Must be true or false.' }).optional(),
 });
 
 const MAX_ID = 2_147_483_647; // the largest value an integer column holds
@@ -265,6 +271,35 @@ export function createAdminUsersRouter({ pool, users, passwords, audit, lookupRa
     }
 
     res.json({ user: toAdminUser(after), ...(temporaryPassword && { temporaryPassword }) });
+  });
+
+  router.get('/users/:id/delete-check', async (req, res) => {
+    const impact = await getDeleteCheck(pool, parseId(req.params.id));
+    if (!impact) throw new AppError(404, 'NOT_FOUND', 'User not found.');
+    res.json(impact);
+  });
+
+  router.delete('/users/:id', async (req, res) => {
+    const id = parseId(req.params.id);
+    const { confirmClassRecords } = parseBody(deleteSchema, req.body);
+    const impact = await deleteUser(pool, {
+      actorId: req.user.id,
+      id,
+      confirmClassRecords: confirmClassRecords === true,
+    });
+    await audit.record({
+      userId: req.user.id,
+      action: 'user.delete',
+      entity: 'user',
+      entityId: id,
+      details: {
+        role: impact.role,
+        classRecords: impact.classRecords,
+        students: impact.students,
+      },
+      ip: req.ip,
+    });
+    res.json({ deleted: true, ...impact });
   });
 
   return router;

@@ -59,7 +59,10 @@ export async function newClient(app, { ip } = {}) {
       withIp(agent.put(url))
         .set('X-CSRF-Token', client.csrf ?? '')
         .send(body),
-    delete: (url) => withIp(agent.delete(url)).set('X-CSRF-Token', client.csrf ?? ''),
+    delete: (url, body) => {
+      const req = withIp(agent.delete(url)).set('X-CSRF-Token', client.csrf ?? '');
+      return body === undefined ? req : req.send(body);
+    },
     async refreshCsrf() {
       const res = await client.get('/api/csrf-token');
       client.csrf = res.body.csrfToken;
