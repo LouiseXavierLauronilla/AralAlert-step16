@@ -1,14 +1,20 @@
-// Saves one section's class records and scores every student, in one transaction.
+// Saves one class record and scores every student, in one transaction.
 //
-// All or nothing: a file with any wrong row saves nothing, and every problem is
-// reported by line and column. A good file creates the section if it is new,
-// adds or updates the students and this term's record for each, and stores a new
-// prediction per student, so earlier weeks stay on record.
+// A class record is this adviser's section + subject + current term. All or
+// nothing: a file with any wrong row saves nothing, and every problem is
+// reported by line and column. A good file creates the class if it is new,
+// adds or updates the students and this term's record for each, and stores a
+// new prediction per student, so earlier weeks stay on record.
+//
+// Uploading again is a sync: the newest file becomes the class list. Students
+// missing from the file leave the class (their section is cleared) only after
+// the adviser confirms. Their records, predictions, notes and login stay.
 
 import { withTransaction } from '../db.js';
 import { AppError } from '../middleware/errors.js';
 import { parseClassCsv } from '../import/class-csv.js';
 import { FEATURES, RISK_LEVELS } from '../ml/config.js';
+import { SUBJECT } from '../ml/subject.js';
 import { storePredictions } from './predictions.js';
 import { scoreRecord } from './scoring.js';
 
@@ -42,8 +48,28 @@ function invalidFile(parsed) {
   );
 }
 
+function unknownSubject() {
+  return new AppError(400, 'VALIDATION', 'Check the fields marked below.', {
+    subjectCode: `This model is trained only for ${SUBJECT.code} ${SUBJECT.name}.`,
+  });
+}
+
+function confirmRemovalsError(studentNos) {
+  const n = studentNos.length;
+  const who = n === 1 ? '1 student who is' : `${n} students who are`;
+  return new AppError(
+    409,
+    'CONFIRM_REMOVALS',
+    `This file is missing ${who} on your list now: ${studentNos.join(', ')}. They will be removed from this class. Continue?`,
+    {},
+    { studentNos },
+  );
+}
+
 export function createClassImportService({ pool, models, audit }) {
-  async function importClass({ adviserId, section, csv, ip = null }) {
+  async function importClass({ adviserId, section, csv, confirmRemovals = false, ip = null }) {
+    if (section.subjectCode !== SUBJECT.code) throw unknownSubject();
+
     const parsed = parseClassCsv(csv);
     if (parsed.fileError || parsed.missingColumns.length > 0 || parsed.errors.length > 0) {
       throw invalidFile(parsed);
@@ -64,6 +90,7 @@ export function createClassImportService({ pool, models, audit }) {
         FEATURES.map((f) => [f.name, roundForDatabase(f.name, row.record[f.name])]),
       ),
     }));
+    const incomingNos = rows.map((r) => r.studentNo);
 
     const summary = await withTransaction(pool, async (db) => {
       const term = (await db.query('SELECT id FROM terms WHERE is_current')).rows[0];
@@ -75,11 +102,12 @@ export function createClassImportService({ pool, models, audit }) {
         );
       }
 
-      // ---- the section: reuse the adviser's own, or create a new one
+      // ---- the class record: reuse this adviser's own, or create a new one
       const selectSection = () =>
         db.query(
-          'SELECT id, adviser_id FROM sections WHERE code = $1 AND term_id = $2 FOR UPDATE',
-          [section.code, term.id],
+          `SELECT id, adviser_id FROM sections
+           WHERE code = $1 AND subject_code = $2 AND term_id = $3 FOR UPDATE`,
+          [section.code, SUBJECT.code, term.id],
         );
       let found = (await selectSection()).rows[0];
       let created = false;
@@ -91,9 +119,18 @@ export function createClassImportService({ pool, models, audit }) {
           throw new AppError(400, 'VALIDATION', 'Check the fields marked below.', fields);
         }
         const inserted = await db.query(
-          `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (code, term_id) DO NOTHING RETURNING id, adviser_id`,
-          [section.code, section.program, section.yearLevel, term.id, adviserId],
+          `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (code, subject_code, term_id) DO NOTHING RETURNING id, adviser_id`,
+          [
+            section.code,
+            section.program,
+            section.yearLevel,
+            term.id,
+            adviserId,
+            SUBJECT.code,
+            SUBJECT.name,
+          ],
         );
         created = inserted.rowCount > 0;
         found = created ? inserted.rows[0] : (await selectSection()).rows[0];
@@ -109,7 +146,7 @@ export function createClassImportService({ pool, models, audit }) {
         `SELECT s.student_no, sec.adviser_id
          FROM students s LEFT JOIN sections sec ON sec.id = s.section_id
          WHERE s.student_no = ANY($1::text[])`,
-        [rows.map((r) => r.studentNo)],
+        [incomingNos],
       );
       const owner = new Map(existing.rows.map((r) => [r.student_no, r.adviser_id]));
       const clashes = rows
@@ -131,6 +168,19 @@ export function createClassImportService({ pool, models, audit }) {
         });
       }
 
+      const current = await db.query(
+        'SELECT student_no FROM students WHERE section_id = $1 FOR UPDATE',
+        [found.id],
+      );
+      const inClass = new Set(current.rows.map((r) => r.student_no));
+      const incomingSet = new Set(incomingNos);
+      const missing = current.rows.map((r) => r.student_no).filter((no) => !incomingSet.has(no));
+      missing.sort();
+      if (missing.length > 0 && !confirmRemovals) throw confirmRemovalsError(missing);
+
+      const createdCount = incomingNos.filter((no) => !inClass.has(no)).length;
+      const updatedCount = incomingNos.length - createdCount;
+
       // ---- students, this term's records, and one new prediction each
       const students = await db.query(
         `INSERT INTO students (student_no, first_name, last_name, section_id)
@@ -139,7 +189,7 @@ export function createClassImportService({ pool, models, audit }) {
          ON CONFLICT (student_no) DO UPDATE
            SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
                section_id = EXCLUDED.section_id
-         RETURNING id, student_no, (xmax = 0) AS created`,
+         RETURNING id, student_no`,
         [
           JSON.stringify(
             rows.map((r) => ({
@@ -190,13 +240,21 @@ export function createClassImportService({ pool, models, audit }) {
       });
       await storePredictions(db, items, { modelVersionId: active.id, createdBy: adviserId });
 
-      const createdStudents = students.rows.filter((r) => r.created).length;
+      const unlinked = await db.query(
+        `UPDATE students SET section_id = NULL
+         WHERE section_id = $1 AND NOT (student_no = ANY($2::text[]))
+         RETURNING student_no`,
+        [found.id, incomingNos],
+      );
+
       return {
         section: { id: found.id, code: section.code, created },
+        subject: { code: SUBJECT.code, name: SUBJECT.name },
         students: {
           total: rows.length,
-          created: createdStudents,
-          updated: rows.length - createdStudents,
+          created: createdCount,
+          updated: updatedCount,
+          removed: unlinked.rowCount,
         },
         byRisk,
         lowConfidence,
@@ -212,9 +270,11 @@ export function createClassImportService({ pool, models, audit }) {
       entityId: summary.section.id,
       details: {
         code: summary.section.code,
+        subjectCode: SUBJECT.code,
         rows: summary.students.total,
         created: summary.students.created,
         updated: summary.students.updated,
+        removed: summary.students.removed,
       },
       ip,
     });

@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { classCsvTemplate } from '../../../import/template.js';
 import { parseBody } from '../../../middleware/validate.js';
+import { SUBJECT } from '../../../ml/subject.js';
 
 const importSchema = z.object({
   sectionCode: z
@@ -17,6 +18,7 @@ const importSchema = z.object({
       'Use letters, numbers, spaces, dashes, dots or underscores.',
     )
     .transform((code) => code.toUpperCase()),
+  subjectCode: z.string({ error: 'Choose the subject.' }).trim().min(1, 'Choose the subject.'),
   program: z
     .string()
     .trim()
@@ -33,6 +35,7 @@ const importSchema = z.object({
     .string({ error: 'Choose a CSV file.' })
     .min(1, 'Choose a CSV file.')
     .max(1_000_000, 'The file is too large. The limit is 1 MB.'),
+  confirmRemovals: z.boolean().optional().default(false),
 });
 
 export function createImportRouter({ pool, classImport }) {
@@ -40,7 +43,9 @@ export function createImportRouter({ pool, classImport }) {
 
   router.get('/sections', async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT s.id, s.code, s.program, s.year_level AS "yearLevel", count(st.id) AS "studentCount"
+      `SELECT s.id, s.code, s.program, s.year_level AS "yearLevel",
+              s.subject_code AS "subjectCode", s.subject_name AS "subjectName",
+              count(st.id) AS "studentCount"
        FROM sections s
        JOIN terms t ON t.id = s.term_id AND t.is_current
        LEFT JOIN students st ON st.section_id = s.id
@@ -49,7 +54,10 @@ export function createImportRouter({ pool, classImport }) {
        ORDER BY s.code`,
       [req.user.id],
     );
-    res.json({ sections: rows });
+    res.json({
+      subject: { code: SUBJECT.code, name: SUBJECT.name },
+      sections: rows,
+    });
   });
 
   router.get('/import-template.csv', (req, res) => {
@@ -63,8 +71,14 @@ export function createImportRouter({ pool, classImport }) {
     const body = parseBody(importSchema, req.body);
     const summary = await classImport.importClass({
       adviserId: req.user.id,
-      section: { code: body.sectionCode, program: body.program, yearLevel: body.yearLevel },
+      section: {
+        code: body.sectionCode,
+        subjectCode: body.subjectCode,
+        program: body.program,
+        yearLevel: body.yearLevel,
+      },
       csv: body.csv,
+      confirmRemovals: body.confirmRemovals,
       ip: req.ip,
     });
     res.json(summary);

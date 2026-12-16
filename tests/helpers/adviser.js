@@ -1,5 +1,6 @@
 // Puts a class into the test database directly, so a test can choose each student's result.
 
+import { SUBJECT } from '../../src/ml/subject.js';
 import { insertActiveModel } from './model.js';
 
 export async function insertTerm(pool, { schoolYear = '2026-2027', isCurrent = true } = {}) {
@@ -12,9 +13,9 @@ export async function insertTerm(pool, { schoolYear = '2026-2027', isCurrent = t
 
 export async function insertSection(pool, { code, adviserId, termId }) {
   const { rows } = await pool.query(
-    `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-     VALUES ($1, 'BSIT', 3, $2, $3) RETURNING id`,
-    [code, termId, adviserId],
+    `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+     VALUES ($1, 'BSIT', 3, $2, $3, $4, $5) RETURNING id`,
+    [code, termId, adviserId, SUBJECT.code, SUBJECT.name],
   );
   return rows[0].id;
 }

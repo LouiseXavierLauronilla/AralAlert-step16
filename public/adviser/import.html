@@ -27,7 +27,11 @@
       <div class="page-head">
         <div>
           <h1>Import class records</h1>
-          <p>Upload one section's CSV each week. Every student is scored again.</p>
+          <p class="subject-line" id="subject-line"></p>
+          <p>
+            Upload one class record each week. Students in the file are scored. Anyone on your list
+            who is missing from the file is removed after you confirm.
+          </p>
         </div>
         <a class="button button--quiet" href="/api/adviser/import-template.csv" download
           >Download the CSV template</a
@@ -38,6 +42,14 @@
 
       <form id="import-form" class="import-form" novalidate>
         <p class="form-error" role="alert" tabindex="-1" hidden></p>
+        <div class="field">
+          <label for="subjectCode">Subject</label>
+          <select id="subjectCode" name="subjectCode" required>
+            <option value="">Choose</option>
+          </select>
+          <p class="field-hint" id="subject-hint">This model is trained only for this subject.</p>
+          <p class="field-error" id="subjectCode-error" hidden></p>
+        </div>
         <div class="field">
           <label for="sectionCode">Section code</label>
           <input
@@ -93,6 +105,18 @@
 
       <section id="result" class="result" aria-live="polite" hidden></section>
     </main>
+
+    <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Remove missing students?</h2>
+      <p class="dialog-text" id="confirm-message"></p>
+      <p class="dialog-text">
+        They leave this class list. Their earlier records, scores, follow-up notes and login stay.
+      </p>
+      <div class="form-actions">
+        <button class="button" type="button" id="confirm-yes">Continue</button>
+        <button class="button button--quiet" type="button" id="confirm-no">Cancel</button>
+      </div>
+    </dialog>
     <noscript>
       <p class="wrap app-main">
         AralAlert needs JavaScript. Turn it on in your browser and reload.

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPasswordService } from '../../src/auth/passwords.js';
 import { RISK_LEVELS } from '../../src/ml/config.js';
 import { loadModel } from '../../src/ml/predictor.js';
+import { SUBJECT } from '../../src/ml/subject.js';
 import { ROOT_DIR } from '../../src/paths.js';
 import { seed } from '../../src/seed.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
@@ -172,13 +173,35 @@ describe.skipIf(!hasTestDb)('seed', () => {
     it('makes three sections, each with an adviser', async () => {
       await seed(pool, options);
       const { rows } = await pool.query(
-        `SELECT s.code, s.year_level, u.email, (SELECT count(*) FROM students WHERE section_id = s.id) AS students
+        `SELECT s.code, s.year_level, s.subject_code, s.subject_name, u.email,
+                (SELECT count(*) FROM students WHERE section_id = s.id) AS students
          FROM sections s JOIN users u ON u.id = s.adviser_id ORDER BY s.code`,
       );
       expect(rows).toEqual([
-        { code: 'BSCS-2A', year_level: 2, email: 'adviser2@aralalert.test', students: 26 },
-        { code: 'BSIT-3A', year_level: 3, email: 'adviser@aralalert.test', students: 28 },
-        { code: 'BSIT-3B', year_level: 3, email: 'adviser@aralalert.test', students: 26 },
+        {
+          code: 'BSCS-2A',
+          year_level: 2,
+          subject_code: SUBJECT.code,
+          subject_name: SUBJECT.name,
+          email: 'adviser2@aralalert.test',
+          students: 26,
+        },
+        {
+          code: 'BSIT-3A',
+          year_level: 3,
+          subject_code: SUBJECT.code,
+          subject_name: SUBJECT.name,
+          email: 'adviser@aralalert.test',
+          students: 28,
+        },
+        {
+          code: 'BSIT-3B',
+          year_level: 3,
+          subject_code: SUBJECT.code,
+          subject_name: SUBJECT.name,
+          email: 'adviser@aralalert.test',
+          students: 26,
+        },
       ]);
     });
 

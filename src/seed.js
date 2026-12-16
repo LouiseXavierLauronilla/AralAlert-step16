@@ -24,6 +24,7 @@ import { loadModel } from './ml/predictor.js';
 import { storeModel } from './services/models.js';
 import { storePredictions } from './services/predictions.js';
 import { scoreRecord } from './services/scoring.js';
+import { SUBJECT } from './ml/subject.js';
 import { DEFAULT_MODEL_FILE, ROOT_DIR } from './paths.js';
 
 export const DEFAULT_ADMIN_EMAIL = 'admin@aralalert.test';
@@ -291,16 +292,25 @@ export async function seed(
       const sectionIds = {};
       for (const section of SECTIONS) {
         const inserted = await db.query(
-          `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (code, term_id) DO NOTHING`,
-          [section.code, section.program, section.yearLevel, termId, adviserIds[section.adviser]],
+          `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (code, subject_code, term_id) DO NOTHING`,
+          [
+            section.code,
+            section.program,
+            section.yearLevel,
+            termId,
+            adviserIds[section.adviser],
+            SUBJECT.code,
+            SUBJECT.name,
+          ],
         );
         summary.sections += inserted.rowCount;
         sectionIds[section.code] = (
-          await db.query('SELECT id FROM sections WHERE code = $1 AND term_id = $2', [
-            section.code,
-            termId,
-          ])
+          await db.query(
+            'SELECT id FROM sections WHERE code = $1 AND subject_code = $2 AND term_id = $3',
+            [section.code, SUBJECT.code, termId],
+          )
         ).rows[0].id;
       }
 

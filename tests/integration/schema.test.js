@@ -109,11 +109,33 @@ describe.skipIf(!hasTestDb)('database schema', () => {
       await expect(insertTerm('2026-2027', '3rd')).rejects.toThrow(/semester/);
     });
 
-    it('does not repeat a section code within one term', async () => {
+    it('requires a subject on every section', async () => {
       const term = (await insertTerm()).rows[0].id;
-      const sql = `INSERT INTO sections (code, program, year_level, term_id) VALUES ('BSIT-3A', 'BSIT', 3, $1)`;
+      await expect(
+        pool.query(
+          `INSERT INTO sections (code, program, year_level, term_id)
+           VALUES ('BSIT-3A', 'BSIT', 3, $1)`,
+          [term],
+        ),
+      ).rejects.toThrow(/subject_code/);
+    });
+
+    it('does not repeat a section code and subject within one term', async () => {
+      const term = (await insertTerm()).rows[0].id;
+      const sql = `INSERT INTO sections (code, program, year_level, term_id, subject_code, subject_name)
+                   VALUES ('BSIT-3A', 'BSIT', 3, $1, 'CC 316', 'Applications Development and Emerging Technologies')`;
       await pool.query(sql, [term]);
-      await expect(pool.query(sql, [term])).rejects.toThrow(/sections_code_term_id_key/);
+      await expect(pool.query(sql, [term])).rejects.toThrow(/sections_code_subject_term_key/);
+    });
+
+    it('allows the same section code twice in one term when the subjects differ', async () => {
+      const term = (await insertTerm()).rows[0].id;
+      const sql = `INSERT INTO sections (code, program, year_level, term_id, subject_code, subject_name)
+                   VALUES ('BSIT-3A', 'BSIT', 3, $1, $2, $3)`;
+      await pool.query(sql, [term, 'CC 316', 'Applications Development and Emerging Technologies']);
+      await expect(
+        pool.query(sql, [term, 'CS 101', 'Computer Programming 1']),
+      ).resolves.toBeTruthy();
     });
   });
 

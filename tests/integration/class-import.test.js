@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { parseClassCsv } from '../../src/import/class-csv.js';
+import { SUBJECT } from '../../src/ml/subject.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 import { insertActiveModel } from '../helpers/model.js';
 import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
@@ -20,6 +21,7 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
   const send = (body = {}, who = client) =>
     who.post('/api/adviser/import', {
       sectionCode: 'BSIT-3C',
+      subjectCode: SUBJECT.code,
       program: 'BSIT',
       yearLevel: 3,
       csv: csv(STRONG, WEAK, MIDDLE),
@@ -65,7 +67,8 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       const res = await send();
       expect(res.status).toBe(200);
       expect(res.body.section).toMatchObject({ code: 'BSIT-3C', created: true });
-      expect(res.body.students).toEqual({ total: 3, created: 3, updated: 0 });
+      expect(res.body.students).toEqual({ total: 3, created: 3, updated: 0, removed: 0 });
+      expect(res.body.subject).toEqual({ code: SUBJECT.code, name: SUBJECT.name });
       expect(res.body.modelVersion).toBe(2);
       const byRisk = res.body.byRisk;
       expect(Object.values(byRisk).reduce((a, b) => a + b, 0)).toBe(3);
@@ -74,7 +77,13 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
 
       const { rows: sections } = await pool.query('SELECT * FROM sections');
       expect(sections).toHaveLength(1);
-      expect(sections[0]).toMatchObject({ code: 'BSIT-3C', program: 'BSIT', year_level: 3 });
+      expect(sections[0]).toMatchObject({
+        code: 'BSIT-3C',
+        program: 'BSIT',
+        year_level: 3,
+        subject_code: SUBJECT.code,
+        subject_name: SUBJECT.name,
+      });
       expect(sections[0].adviser_id).toBe(adviser.id);
 
       expect(await count('students')).toBe(3);
@@ -145,7 +154,14 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       );
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ user_id: adviser.id, entity: 'section' });
-      expect(rows[0].details).toEqual({ code: 'BSIT-3C', rows: 3, created: 3, updated: 0 });
+      expect(rows[0].details).toEqual({
+        code: 'BSIT-3C',
+        subjectCode: SUBJECT.code,
+        rows: 3,
+        created: 3,
+        updated: 0,
+        removed: 0,
+      });
     });
   });
 
@@ -155,7 +171,7 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       const week2 = csv(STRONG, '2024-0002,Jose,Reyes,70,6,3.0,3.25,60,65,3.6,5', MIDDLE);
       const res = await send({ csv: week2 });
       expect(res.status).toBe(200);
-      expect(res.body.students).toEqual({ total: 3, created: 0, updated: 3 });
+      expect(res.body.students).toEqual({ total: 3, created: 0, updated: 3, removed: 0 });
 
       expect(await count('students')).toBe(3);
       expect(await count('student_records')).toBe(3);
@@ -208,10 +224,11 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
     });
 
     it('checks the form fields too', async () => {
-      const res = await send({ sectionCode: '', csv: '' });
+      const res = await send({ sectionCode: '', subjectCode: '', csv: '' });
       expect(res.status).toBe(400);
       expect(res.body.error.fields).toMatchObject({
         sectionCode: expect.any(String),
+        subjectCode: expect.any(String),
         csv: expect.any(String),
       });
     });
@@ -237,9 +254,9 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
     it('will not import into a section that belongs to someone else', async () => {
       const other = await insertUser(pool, { role: 'adviser' });
       await pool.query(
-        `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-         SELECT 'BSIT-3C', 'BSIT', 3, id, $1 FROM terms`,
-        [other.id],
+        `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+         SELECT 'BSIT-3C', 'BSIT', 3, id, $1, $2, $3 FROM terms`,
+        [other.id, SUBJECT.code, SUBJECT.name],
       );
       const res = await send();
       expect(res.status).toBe(409);
@@ -250,9 +267,9 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
     it("will not take over another adviser's student", async () => {
       const other = await insertUser(pool, { role: 'adviser' });
       const { rows } = await pool.query(
-        `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-         SELECT 'BSCS-2A', 'BSCS', 2, id, $1 FROM terms RETURNING id`,
-        [other.id],
+        `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+         SELECT 'BSCS-2A', 'BSCS', 2, id, $1, $2, $3 FROM terms RETURNING id`,
+        [other.id, SUBJECT.code, SUBJECT.name],
       );
       await pool.query(
         `INSERT INTO students (student_no, first_name, last_name, section_id) VALUES ('2024-0002', 'Pedro', 'Tan', $1)`,
@@ -277,7 +294,24 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       );
       const res = await send();
       expect(res.status).toBe(200);
-      expect(res.body.students).toEqual({ total: 3, created: 2, updated: 1 });
+      expect(res.body.students).toEqual({ total: 3, created: 3, updated: 0, removed: 0 });
+    });
+  });
+
+  describe('the subject', () => {
+    it('asks for the subject', async () => {
+      const res = await send({ subjectCode: undefined });
+      expect(res.status).toBe(400);
+      expect(res.body.error.fields.subjectCode).toMatch(/subject/i);
+      expect(await count('students')).toBe(0);
+    });
+
+    it('rejects a subject this model was not trained for', async () => {
+      const res = await send({ subjectCode: 'CS 101' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION');
+      expect(res.body.error.fields.subjectCode).toMatch(/CC 316/);
+      expect(await count('students')).toBe(0);
     });
   });
 
@@ -303,14 +337,23 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       await send();
       const other = await insertUser(pool, { role: 'adviser' });
       await pool.query(
-        `INSERT INTO sections (code, program, year_level, term_id, adviser_id)
-         SELECT 'BSCS-2A', 'BSCS', 2, id, $1 FROM terms`,
-        [other.id],
+        `INSERT INTO sections (code, program, year_level, term_id, adviser_id, subject_code, subject_name)
+         SELECT 'BSCS-2A', 'BSCS', 2, id, $1, $2, $3 FROM terms`,
+        [other.id, SUBJECT.code, SUBJECT.name],
       );
       const res = await client.get('/api/adviser/sections');
       expect(res.status).toBe(200);
+      expect(res.body.subject).toEqual({ code: SUBJECT.code, name: SUBJECT.name });
       expect(res.body.sections).toEqual([
-        { id: expect.any(Number), code: 'BSIT-3C', program: 'BSIT', yearLevel: 3, studentCount: 3 },
+        {
+          id: expect.any(Number),
+          code: 'BSIT-3C',
+          program: 'BSIT',
+          yearLevel: 3,
+          subjectCode: SUBJECT.code,
+          subjectName: SUBJECT.name,
+          studentCount: 3,
+        },
       ]);
     });
 
@@ -323,6 +366,139 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       expect(parsed.fileError).toBeNull();
       expect(parsed.errors).toEqual([]);
       expect(parsed.rows.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe('syncing the class list', () => {
+    const NEW = '2024-0004,Liza,Ong,90,12,2.0,2.25,88,90,2.0,8';
+
+    it('adds a student who was not on this class list yet', async () => {
+      await send();
+      const res = await send({ csv: csv(STRONG, WEAK, MIDDLE, NEW) });
+      expect(res.status).toBe(200);
+      expect(res.body.students).toEqual({ total: 4, created: 1, updated: 3, removed: 0 });
+      expect(await count('students')).toBe(4);
+    });
+
+    it('updates a changed student and keeps every earlier prediction', async () => {
+      await send();
+      const week2 = csv(STRONG, '2024-0002,Jose,Reyes,70,6,3.0,3.25,60,65,3.6,5', MIDDLE);
+      const res = await send({ csv: week2 });
+      expect(res.status).toBe(200);
+      expect(res.body.students).toEqual({ total: 3, created: 0, updated: 3, removed: 0 });
+      const { rows: record } = await pool.query(
+        `SELECT r.midterm_grade FROM student_records r JOIN students s ON s.id = r.student_id
+         WHERE s.student_no = '2024-0002'`,
+      );
+      expect(record[0].midterm_grade).toBe(3.25);
+      expect(await count('predictions')).toBe(6);
+    });
+
+    it('does not remove anyone until the adviser confirms', async () => {
+      await send();
+      const res = await send({ csv: csv(STRONG, WEAK) });
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CONFIRM_REMOVALS');
+      expect(res.body.error.details.studentNos).toEqual(['2024-0003']);
+      expect(res.body.error.message).toMatch(/2024-0003/);
+      expect(await count('students')).toBe(3);
+      const { rows } = await pool.query(
+        `SELECT student_no FROM students WHERE section_id IS NOT NULL ORDER BY student_no`,
+      );
+      expect(rows.map((r) => r.student_no)).toEqual(['2024-0001', '2024-0002', '2024-0003']);
+      expect(await count('predictions')).toBe(3);
+    });
+
+    it('removes missing students after confirmation and reports the three counts', async () => {
+      await send();
+      const res = await send({ csv: csv(STRONG, NEW), confirmRemovals: true });
+      expect(res.status).toBe(200);
+      expect(res.body.students).toEqual({ total: 2, created: 1, updated: 1, removed: 2 });
+
+      const { rows } = await pool.query(
+        `SELECT student_no, section_id IS NOT NULL AS in_class FROM students ORDER BY student_no`,
+      );
+      expect(rows).toEqual([
+        { student_no: '2024-0001', in_class: true },
+        { student_no: '2024-0002', in_class: false },
+        { student_no: '2024-0003', in_class: false },
+        { student_no: '2024-0004', in_class: true },
+      ]);
+    });
+
+    it('treats a changed student number as one removed and one added', async () => {
+      await send();
+      const typo = csv(STRONG, '2024-0009,Jose,Reyes,52,2,4.5,,45,50,3.6,3', MIDDLE);
+      const preview = await send({ csv: typo });
+      expect(preview.status).toBe(409);
+      expect(preview.body.error.details.studentNos).toEqual(['2024-0002']);
+
+      const res = await send({ csv: typo, confirmRemovals: true });
+      expect(res.status).toBe(200);
+      expect(res.body.students).toEqual({ total: 3, created: 1, updated: 2, removed: 1 });
+    });
+
+    it('keeps a removed students records, scores, notes and login', async () => {
+      await send();
+      const { rows: student } = await pool.query(
+        `SELECT id FROM students WHERE student_no = '2024-0003'`,
+      );
+      const user = await insertUser(pool, { role: 'student', email: 'ana@school.test' });
+      await pool.query('UPDATE students SET user_id = $1 WHERE id = $2', [user.id, student[0].id]);
+      await pool.query(
+        `INSERT INTO interventions (student_id, type, notes, status)
+         VALUES ($1, 'meeting', 'Catch up on quizzes', 'open')`,
+        [student[0].id],
+      );
+
+      const res = await send({ csv: csv(STRONG, WEAK), confirmRemovals: true });
+      expect(res.status).toBe(200);
+      expect(res.body.students.removed).toBe(1);
+
+      const { rows } = await pool.query(
+        `SELECT s.section_id, s.user_id,
+                (SELECT count(*)::int FROM student_records r WHERE r.student_id = s.id) AS records,
+                (SELECT count(*)::int FROM predictions p WHERE p.student_id = s.id) AS predictions,
+                (SELECT count(*)::int FROM interventions i WHERE i.student_id = s.id) AS notes
+         FROM students s WHERE s.student_no = '2024-0003'`,
+      );
+      expect(rows[0]).toEqual({
+        section_id: null,
+        user_id: user.id,
+        records: 1,
+        predictions: 1,
+        notes: 1,
+      });
+    });
+
+    it('puts a removed student back on the list with their history', async () => {
+      await send();
+      await send({ csv: csv(STRONG, WEAK), confirmRemovals: true });
+      const back = await send({ csv: csv(STRONG, WEAK, MIDDLE) });
+      expect(back.status).toBe(200);
+      expect(back.body.students).toEqual({ total: 3, created: 1, updated: 2, removed: 0 });
+      const { rows } = await pool.query(
+        `SELECT count(*)::int AS n FROM predictions p JOIN students s ON s.id = p.student_id
+         WHERE s.student_no = '2024-0003'`,
+      );
+      expect(rows[0].n).toBe(2);
+    });
+
+    it('writes removed as a count in the audit log, never a student number', async () => {
+      await send();
+      await send({ csv: csv(STRONG, WEAK), confirmRemovals: true });
+      const { rows } = await pool.query(
+        `SELECT details FROM audit_logs WHERE action = 'class_import' ORDER BY id DESC LIMIT 1`,
+      );
+      expect(rows[0].details).toEqual({
+        code: 'BSIT-3C',
+        subjectCode: SUBJECT.code,
+        rows: 2,
+        created: 0,
+        updated: 2,
+        removed: 1,
+      });
+      expect(JSON.stringify(rows[0].details)).not.toMatch(/2024-/);
     });
   });
 });
