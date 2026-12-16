@@ -2,8 +2,12 @@
 //
 // Usage:
 //   npm run train
-//   node scripts/train.js --data data/synthetic-v1.csv --out models/model-v1.json --version 1
-//   node scripts/train.js --reuse models/model-v1.json   (skip the grid search, reuse its settings)
+//   node scripts/train.js --data data/synthetic-cc316-v2.csv --out models/model-v2.json --version 2
+//   node scripts/train.js --reuse models/model-v2.json   (skip the grid search, reuse its settings)
+//
+// Model v1 (data/synthetic-v1.csv, no subject) is kept as it was; the defaults here
+// build model v2 for the one subject in src/ml/subject.js, so running this by
+// accident cannot overwrite v1.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'csv-parse/sync';
 import { RISK_LEVELS } from '../src/ml/config.js';
+import { SUBJECT_PROFILE } from '../src/ml/subject.js';
 import { trainModel } from '../src/ml/trainer.js';
 import { validateTrainingRecords } from '../src/ml/training-data.js';
 
@@ -45,11 +50,23 @@ function confusionTable(matrix) {
   return lines;
 }
 
+function subjectLines(subject) {
+  if (!subject) return [];
+  return [
+    `Subject: ${subject.code} ${subject.name} (${subject.type} subject)`,
+    `  Status: ${subject.status}`,
+    `  Grading: ${subject.gradingParts.map((p) => `${p.label} ${Math.round(p.weight * 100)}%`).join(', ')}`,
+    '  Assumptions:',
+    ...subject.assumptions.map((a) => `    - ${a}`),
+  ];
+}
+
 export function formatReport(bundle) {
   const { dataset, metrics, targets } = bundle;
   const baseline = metrics.baseline;
   const lines = [
     `AralAlert model v${bundle.version} (${bundle.algorithm}), trained ${bundle.trainedAt}`,
+    ...subjectLines(bundle.subject),
     `Dataset: ${dataset.name}, ${dataset.rowsRead} rows read, ${dataset.duplicatesRemoved} duplicates removed, ${dataset.trainRows} train / ${dataset.testRows} test`,
     '',
   ];
@@ -103,9 +120,9 @@ function fail(message) {
 function main() {
   const { values } = parseArgs({
     options: {
-      data: { type: 'string', default: 'data/synthetic-v1.csv' },
-      out: { type: 'string', default: 'models/model-v1.json' },
-      version: { type: 'string', default: '1' },
+      data: { type: 'string', default: 'data/synthetic-cc316-v2.csv' },
+      out: { type: 'string', default: 'models/model-v2.json' },
+      version: { type: 'string', default: '2' },
       seed: { type: 'string', default: '2026' },
       reuse: { type: 'string' },
     },
@@ -128,6 +145,7 @@ function main() {
     bestParams,
     datasetName: path.basename(values.data),
     datasetChecksum: createHash('sha256').update(text).digest('hex'),
+    subject: SUBJECT_PROFILE,
     onProgress: ({ step, current, total, params }) => {
       const detail = params ? ` ${current}/${total}: ${describe(params)}` : '';
       process.stderr.write(`  ${step}${detail}\n`);

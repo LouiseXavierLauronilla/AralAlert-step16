@@ -10,7 +10,7 @@
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { generateDataset } from '../scripts/generate-dataset.js';
+import { generateDataset } from '../scripts/generate-dataset-v1.js';
 import { checkPasswordRules, createPasswordService } from './auth/passwords.js';
 import { withTransaction } from './db.js';
 import { FEATURE_NAMES, LABEL_COLUMN, RISK_LEVELS } from './ml/config.js';

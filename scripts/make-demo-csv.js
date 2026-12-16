@@ -13,7 +13,7 @@ import { FEATURE_NAMES, LABEL_COLUMN } from '../src/ml/config.js';
 import { createRng, shuffle } from '../src/ml/random.js';
 import { ROOT_DIR } from '../src/paths.js';
 import { FIRST_NAMES, LAST_NAMES } from '../src/seed.js';
-import { generateDataset } from './generate-dataset.js';
+import { generateDataset } from './generate-dataset-v1.js';
 
 const SEED = 3030; // not the training seed (2026) or the seed-data seed (2027)
 const MIX = { Excellent: 5, Good: 10, Average: 8, 'At-Risk': 7 };

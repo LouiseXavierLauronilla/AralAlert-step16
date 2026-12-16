@@ -160,19 +160,19 @@ service.
 
 ## Commands
 
-| Command                 | What it does                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `npm run dev`           | Starts the server and restarts it when a file changes                |
-| `npm start`             | Starts the server the way Render does (does not read `.env`)         |
-| `npm test`              | Runs the unit and integration tests with coverage                    |
-| `npm run lint`          | Runs ESLint, Stylelint and html-validate                             |
-| `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted)  |
-| `npm run generate-data` | Makes `data/synthetic-v1.csv` (2,000 synthetic students, fixed seed) |
-| `npm run train`         | Trains the model, prints the report, saves `models/model-v1.json`    |
-| `npm run predict`       | Predicts one student from the command line (see "Try the model")     |
-| `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)         |
-| `npm run db:migrate`    | Applies the SQL files in `db/migrations/` that have not run yet      |
-| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v1      |
+| Command                 | What it does                                                        |
+| ----------------------- | ------------------------------------------------------------------- |
+| `npm run dev`           | Starts the server and restarts it when a file changes               |
+| `npm start`             | Starts the server the way Render does (does not read `.env`)        |
+| `npm test`              | Runs the unit and integration tests with coverage                   |
+| `npm run lint`          | Runs ESLint, Stylelint and html-validate                            |
+| `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted) |
+| `npm run generate-data` | Makes `data/synthetic-cc316-v2.csv` (2,000 made-up CC 316 students) |
+| `npm run train`         | Trains model v2, prints the report, saves `models/model-v2.json`    |
+| `npm run predict`       | Predicts one student from the command line (see "Try the model")    |
+| `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)        |
+| `npm run db:migrate`    | Applies the SQL files in `db/migrations/` that have not run yet     |
+| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v1     |
 
 ## The AI model
 
@@ -213,6 +213,25 @@ The test scores are just under the targets while cross-validation is above them.
 set to close it, since that would make the test score meaningless. Prelim and midterm grades are by
 far the strongest signals. The forest beats the baseline on macro F1 by only 0.012, and the
 baseline has slightly higher At-Risk recall on the test set; we report both as they are.
+
+### Revision in progress: model v2 for one subject
+
+Our teacher asked us to build the system for one subject instead of a general class. Model v2 is
+for **CC 316 Applications Development and Emerging Technologies** (a lecture subject). The subject,
+its grading parts, the percentage-to-grade table and the assumed mix of grades are in
+`src/ml/subject.js`, and the model file records them. The grading rules come from our notes on the
+CTU Student Handbook and are still **to be confirmed** against the syllabus and the class record.
+
+`npm run generate-data` builds each made-up student from a final percentage, splits it into the
+four grading parts (quizzes 30%, recitation 20%, projects 10%, term exam 40%), and derives the
+eight inputs from the parts and the final percentage. The label comes from the transmutation table, not from a formula
+over the inputs. The "prelim grade" input is now the **early-term grade**: the running grade from
+quizzes, recitation and projects recorded before the midterm exam.
+
+Results for model v2 on the made-up CC 316 data (`models/model-v2.report.txt`): macro F1 0.870 and
+At-Risk recall 0.879 on the test set, accuracy 86.5%, against 0.852 macro F1 for the baseline. These
+numbers come from invented students, so they show the pipeline works. They do not say how well the
+system would do on a real class. The running app still uses model v1 until the switch-over step.
 
 **UCI cross-check.** Download "Student Performance" from
 [UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put

@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { formatReport } from '../../scripts/train.js';
 import { trainModel } from '../../src/ml/trainer.js';
 import { generateDataset } from '../../scripts/generate-dataset.js';
+import { SUBJECT_PROFILE } from '../../src/ml/subject.js';
 
 const bundle = trainModel(generateDataset({ rows: 200, seed: 2 }), {
   grid: { nEstimators: [5], maxFeatures: [0.5], maxDepth: [3, 4] },
   folds: 2,
   datasetName: 'tiny.csv',
+  subject: SUBJECT_PROFILE,
 });
 const report = formatReport(bundle);
 
@@ -44,5 +46,21 @@ describe('formatReport', () => {
   it('ranks the features by importance', () => {
     expect(report).toMatch(/Feature importance/);
     expect(report).toContain('attendance_rate');
+  });
+
+  it('names the subject the model is for and says its rules are still to be confirmed', () => {
+    expect(report).toContain('Subject: CC 316 Applications Development and Emerging Technologies');
+    expect(report).toMatch(/to be confirmed/i);
+  });
+
+  it('lists the assumptions behind the made-up data', () => {
+    expect(report).toMatch(/Assumptions:/);
+    expect(report).toContain('The students and their behavior are invented.');
+  });
+
+  it('still works for a model trained without a subject', () => {
+    const plain = formatReport({ ...bundle, subject: null });
+    expect(plain).not.toMatch(/Subject:/);
+    expect(plain).toContain('tiny.csv');
   });
 });

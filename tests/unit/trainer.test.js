@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { FEATURE_NAMES, RISK_LEVELS } from '../../src/ml/config.js';
 import { expandGrid, trainModel } from '../../src/ml/trainer.js';
 import { generateDataset } from '../../scripts/generate-dataset.js';
+import { SUBJECT_PROFILE } from '../../src/ml/subject.js';
 
 const rows = generateDataset({ rows: 240, seed: 3 });
 const grid = { nEstimators: [5, 15], maxFeatures: [0.5], maxDepth: [3, 6] };
 const options = { grid, folds: 3, seed: 1, version: 4, datasetName: 'test.csv' };
-const bundle = trainModel(rows, options);
+const bundle = trainModel(rows, { ...options, subject: SUBJECT_PROFILE });
+const bundleWithoutSubject = trainModel(rows, options);
 
 describe('expandGrid', () => {
   it('lists every combination of the settings', () => {
@@ -29,6 +31,16 @@ describe('trainModel', () => {
       features: FEATURE_NAMES,
       labels: RISK_LEVELS,
     });
+  });
+
+  it('records the subject the model was trained for', () => {
+    expect(bundle.subject).toEqual(SUBJECT_PROFILE);
+    expect(bundle.subject.code).toBe('CC 316');
+    expect(bundle.subject.gradingParts.find((part) => part.key === 'termExam').weight).toBe(0.4);
+  });
+
+  it('leaves the subject empty when none is given', () => {
+    expect(bundleWithoutSubject.subject).toBeNull();
   });
 
   it('removes duplicate rows and records the dataset size', () => {

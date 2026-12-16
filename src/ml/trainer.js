@@ -139,6 +139,7 @@ export function trainModel(
     bestParams = null,
     datasetName = 'unknown',
     datasetChecksum = null,
+    subject = null,
     onProgress = () => {},
   } = {},
 ) {
@@ -219,6 +220,7 @@ export function trainModel(
     features: FEATURE_NAMES,
     labels: RISK_LEVELS,
     bands: RISK_BANDS,
+    subject,
     params: best.params,
     decision,
     dataset: {
