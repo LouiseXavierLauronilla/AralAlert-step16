@@ -30,6 +30,41 @@
   font-weight: 700;
 }
 
+.risk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.move-tag,
+.borderline-tag {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.move-tag--better {
+  border: 1px solid var(--risk-good);
+  color: var(--risk-good);
+  background: var(--paper-ruled);
+}
+
+.move-tag--worse {
+  border: 1px solid var(--alert);
+  color: var(--alert);
+  background: var(--alert-wash);
+}
+
+.borderline-tag {
+  border: 1px solid var(--ink-soft);
+  color: var(--ink);
+  background: var(--paper-ruled);
+}
+
 /* On a phone each student becomes a block, so nothing scrolls sideways. */
 @media (width < 48rem) {
   .worklist thead {

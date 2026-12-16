@@ -14,8 +14,23 @@ let students = [];
 
 const cell = (label, ...children) => el('td', { 'data-label': label }, ...children);
 
+const MOVED_LABELS = {
+  better: { class: 'move-tag move-tag--better', text: '↑ Improved' },
+  worse: { class: 'move-tag move-tag--worse', text: '↓ Worse' },
+};
+
 function row(s) {
   const risk = [riskBadge(s.riskLevel)];
+  const tags = [];
+  if (MOVED_LABELS[s.moved]) {
+    tags.push(el('span', MOVED_LABELS[s.moved]));
+  }
+  if (s.borderline) {
+    tags.push(el('span', { class: 'borderline-tag', text: 'Borderline' }));
+  }
+  if (tags.length > 0) {
+    risk.push(el('div', { class: 'risk-tags' }, tags));
+  }
   if (s.riskLevel) {
     risk.push(el('div', { class: 'note', text: `${percent(s.atRiskShare)} At-Risk vote` }));
   }

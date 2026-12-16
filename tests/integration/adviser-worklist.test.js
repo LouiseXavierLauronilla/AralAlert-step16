@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertPrediction, insertSection, insertStudent, insertTerm } from '../helpers/adviser.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
+import { insertActiveModel } from '../helpers/model.js';
 import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
 
 describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
@@ -138,6 +139,84 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
     await insertStudent(pool, { sectionId: old, termId: oldTerm, lastName: 'Old' });
 
     expect((await worklist()).map((s) => s.lastName)).toEqual(['Mine']);
+  });
+
+  it('reports moved as better, worse, same or none within the same model version', async () => {
+    const improved = await student('Improved');
+    await insertPrediction(pool, improved, {
+      riskLevel: 'At-Risk',
+      createdAt: '2026-12-01T00:00:00Z',
+    });
+    await insertPrediction(pool, improved, {
+      riskLevel: 'Average',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+
+    const worse = await student('Worse');
+    await insertPrediction(pool, worse, {
+      riskLevel: 'Good',
+      createdAt: '2026-12-01T00:00:00Z',
+    });
+    await insertPrediction(pool, worse, {
+      riskLevel: 'Average',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+
+    const same = await student('Same');
+    await insertPrediction(pool, same, {
+      riskLevel: 'Good',
+      createdAt: '2026-12-01T00:00:00Z',
+    });
+    await insertPrediction(pool, same, {
+      riskLevel: 'Good',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+
+    const single = await student('Single');
+    await insertPrediction(pool, single, {
+      riskLevel: 'Excellent',
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+
+    const retrained = await student('Retrained');
+    const currentModel = await insertActiveModel(pool);
+    const oldModel = await insertActiveModel(pool, { version: 99 });
+    await insertPrediction(pool, retrained, {
+      riskLevel: 'At-Risk',
+      modelVersionId: oldModel.id,
+      createdAt: '2026-12-01T00:00:00Z',
+    });
+    await insertPrediction(pool, retrained, {
+      riskLevel: 'Good',
+      modelVersionId: currentModel.id,
+      createdAt: '2026-12-08T00:00:00Z',
+    });
+
+    const byName = Object.fromEntries((await worklist()).map((s) => [s.lastName, s.moved]));
+    expect(byName).toEqual({
+      Improved: 'better',
+      Worse: 'worse',
+      Same: 'same',
+      Single: 'none',
+      Retrained: 'none',
+    });
+  });
+
+  it('flags borderline at a 0.10 gap between top two shares and not at 0.11', async () => {
+    const tight = await student('Tight');
+    await insertPrediction(pool, tight, {
+      riskLevel: 'At-Risk',
+      probabilities: { Excellent: 0, Good: 0, Average: 0.45, 'At-Risk': 0.55 },
+    });
+
+    const clear = await student('Clear');
+    await insertPrediction(pool, clear, {
+      riskLevel: 'At-Risk',
+      probabilities: { Excellent: 0, Good: 0, Average: 0.445, 'At-Risk': 0.555 },
+    });
+
+    const byName = Object.fromEntries((await worklist()).map((s) => [s.lastName, s.borderline]));
+    expect(byName).toEqual({ Tight: true, Clear: false });
   });
 
   it('answers 401 to a visitor and 403 to an admin', async () => {

@@ -42,9 +42,19 @@ export async function insertStudent(pool, { sectionId, termId, lastName = 'Santo
 export async function insertPrediction(
   pool,
   student,
-  { riskLevel, atRisk = 0.1, factors = [], actions = [], lowConfidence = false, createdAt },
+  {
+    riskLevel,
+    atRisk = 0.1,
+    probabilities,
+    modelVersionId,
+    factors = [],
+    actions = [],
+    lowConfidence = false,
+    createdAt,
+  },
 ) {
-  const model = await insertActiveModel(pool);
+  const model = modelVersionId ? { id: modelVersionId } : await insertActiveModel(pool);
+  const probs = probabilities ?? { Excellent: 0, Good: 0, Average: 1 - atRisk, 'At-Risk': atRisk };
   await pool.query(
     `INSERT INTO predictions (student_id, record_id, model_version_id, risk_level, probabilities,
        top_factors, recommendations, low_confidence, created_at)
@@ -54,7 +64,7 @@ export async function insertPrediction(
       student.recordId,
       model.id,
       riskLevel,
-      JSON.stringify({ Excellent: 0, Good: 0, Average: 1 - atRisk, 'At-Risk': atRisk }),
+      JSON.stringify(probs),
       JSON.stringify(
         factors.map((f) => (typeof f === 'string' ? { feature: 'attendance_rate', text: f } : f)),
       ),
