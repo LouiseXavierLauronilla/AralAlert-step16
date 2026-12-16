@@ -47,7 +47,7 @@ describe('topReasons', () => {
     expect(reasons).toHaveLength(3);
     expect(reasons.every((r) => r.direction === 'worse')).toBe(true);
     expect(reasons[0].feature).toBe('prelim_grade');
-    expect(reasons[0]).toMatchObject({ label: 'Prelim grade', value: 4.2, reference: 2 });
+    expect(reasons[0]).toMatchObject({ label: 'Early-term grade', value: 4.2, reference: 2 });
   });
 
   it('lets a very large gap in a minor input outrank a small gap in a major one', () => {
@@ -77,7 +77,7 @@ describe('topReasons', () => {
   it('words each reason as a comparison, not as a cause', () => {
     const [prelim, , attendance] = topReasons(bundle, weak, { riskLevel: 'At-Risk', limit: 5 });
     expect(prelim.text).toBe(
-      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+      'Early-term grade is 4.20, worse than the 2.00 of a typical Good student.',
     );
     expect(attendance.text).toMatch(/%/);
     expect(prelim.text).not.toMatch(/because|caused/i);
@@ -104,12 +104,12 @@ describe('reasonText', () => {
     value: 4.2,
     reference: 2,
     direction: 'worse',
-    text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+    text: 'Early-term grade is 4.2, worse than the 2 of a typical Good student.',
   };
 
   it('words a saved reason again from its numbers', () => {
     expect(reasonText(saved)).toBe(
-      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+      'Early-term grade is 4.20, worse than the 2.00 of a typical Good student.',
     );
   });
 

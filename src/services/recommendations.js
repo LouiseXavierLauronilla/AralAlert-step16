@@ -24,7 +24,8 @@ const BY_FEATURE = {
     interventionType: 'attendance check',
   },
   prelim_grade: {
-    text: (s) => `Offer a catch-up session on the ${s.code} lessons covered in the prelim exam.`,
+    text: (s) =>
+      `Offer a catch-up session on the ${s.code} lessons covered before the midterm exam.`,
     interventionType: 'tutoring',
   },
   midterm_grade: {

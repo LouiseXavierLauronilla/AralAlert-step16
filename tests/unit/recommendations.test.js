@@ -13,7 +13,10 @@ describe('suggested actions name the subject', () => {
       'attendance_rate',
       'Talk to the student about absences and what keeps them from CC 316 class.',
     ],
-    ['prelim_grade', 'Offer a catch-up session on the CC 316 lessons covered in the prelim exam.'],
+    [
+      'prelim_grade',
+      'Offer a catch-up session on the CC 316 lessons covered before the midterm exam.',
+    ],
     [
       'midterm_grade',
       'Offer a catch-up session on the CC 316 lessons covered in the midterm exam.',
@@ -70,7 +73,7 @@ describe('actionText', () => {
   it('words a saved action again from its input, so old predictions get the new wording', () => {
     const saved = { feature: 'prelim_grade', text: 'Old words.', interventionType: 'tutoring' };
     expect(actionText(saved)).toBe(
-      'Offer a catch-up session on the CC 316 lessons covered in the prelim exam.',
+      'Offer a catch-up session on the CC 316 lessons covered before the midterm exam.',
     );
     expect(actionText(saved, OTHER)).toContain('XX 101');
   });

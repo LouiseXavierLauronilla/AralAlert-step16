@@ -86,7 +86,7 @@ describe.skipIf(!hasTestDb)('adviser: one student', () => {
       value: 4.2,
       reference: 2,
       direction: 'worse',
-      text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+      text: 'Early-term grade is 4.2, worse than the 2 of a typical Good student.',
     };
     const one = await insertStudent(pool, { sectionId, termId });
     await insertPrediction(pool, one, { riskLevel: 'At-Risk', factors: [savedReason] });
@@ -94,7 +94,7 @@ describe.skipIf(!hasTestDb)('adviser: one student', () => {
     const res = await open(one.id);
     expect(res.body.latest.topFactors[0]).toMatchObject({
       feature: 'prelim_grade',
-      text: 'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+      text: 'Early-term grade is 4.20, worse than the 2.00 of a typical Good student.',
     });
   });
 

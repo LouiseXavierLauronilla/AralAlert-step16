@@ -33,7 +33,7 @@ export function studentLevel(riskLevel) {
 const PHRASES = {
   attendance_rate: ['your attendance is lower', 'your attendance is higher'],
   study_hours_week: ['you study fewer hours a week', 'you study more hours a week'],
-  prelim_grade: ['your prelim grade is weaker', 'your prelim grade is stronger'],
+  prelim_grade: ['your early-term grade is weaker', 'your early-term grade is stronger'],
   midterm_grade: ['your midterm grade is weaker', 'your midterm grade is stronger'],
   quiz_avg: ['your quiz average is lower', 'your quiz average is higher'],
   activity_avg: ['your activity average is lower', 'your activity average is higher'],
@@ -57,7 +57,8 @@ export function studentReasons(topFactors, { subject = SUBJECT } = {}) {
 const BY_FEATURE = {
   attendance_rate: (s) =>
     `Try to attend every ${s.code} class. If something keeps you away, tell your adviser.`,
-  prelim_grade: () => 'Review the topics from the prelim exam and ask for a catch-up session.',
+  prelim_grade: () =>
+    'Review the topics from the early weeks of the term and ask for a catch-up session.',
   midterm_grade: () => 'Review the topics from the midterm exam and ask for a catch-up session.',
   quiz_avg: () => 'Practice more quiz questions on the topics you missed.',
   activity_avg: (s) =>

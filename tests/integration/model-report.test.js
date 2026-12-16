@@ -36,7 +36,7 @@ describe.skipIf(!hasTestDb)('model report', () => {
     expect(res.body.targets.atRiskRecall).toMatchObject({ target: 0.85, met: true });
     expect(res.body.baseline.macroF1).toBeCloseTo(0.852, 3);
     expect(res.body.confusionMatrix[3]).toEqual([0, 0, 8, 58]);
-    expect(res.body.importance[0].label).toBe('Prelim grade');
+    expect(res.body.importance[0].label).toBe('Early-term grade');
     expect(res.body.importance).toHaveLength(8);
   });
 

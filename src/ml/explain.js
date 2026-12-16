@@ -4,7 +4,7 @@
 //
 // The weight only breaks ties between similar gaps: an input the model barely
 // uses still counts at a quarter of the top input's weight, so a very large gap
-// in attendance is not hidden behind a small gap in the prelim grade.
+// in attendance is not hidden behind a small gap in the early-term grade.
 //
 // These are comparisons, not causes, and the wording says so.
 

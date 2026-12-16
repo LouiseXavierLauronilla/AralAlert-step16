@@ -44,7 +44,7 @@ describe('studentReasons', () => {
       'Compared with students who are doing well in CC 316, your attendance is lower.',
     );
     expect(b.text).toBe(
-      'Compared with students who are doing well in CC 316, your prelim grade is weaker.',
+      'Compared with students who are doing well in CC 316, your early-term grade is weaker.',
     );
     expect(c.text).toBe(
       'Compared with students who are doing well in CC 316, your quiz average is higher.',
@@ -106,7 +106,10 @@ describe('studentActions', () => {
       'attendance_rate',
       'Try to attend every CC 316 class. If something keeps you away, tell your adviser.',
     ],
-    ['prelim_grade', 'Review the topics from the prelim exam and ask for a catch-up session.'],
+    [
+      'prelim_grade',
+      'Review the topics from the early weeks of the term and ask for a catch-up session.',
+    ],
     ['midterm_grade', 'Review the topics from the midterm exam and ask for a catch-up session.'],
     ['quiz_avg', 'Practice more quiz questions on the topics you missed.'],
     [
@@ -197,7 +200,7 @@ describe('studentNumbers', () => {
       }),
     ).toEqual([
       { feature: 'attendance_rate', label: 'Attendance', value: 62.5, unit: '%' },
-      { feature: 'prelim_grade', label: 'Prelim grade', value: 3.25, unit: '' },
+      { feature: 'prelim_grade', label: 'Early-term grade', value: 3.25, unit: '' },
       { feature: 'midterm_grade', label: 'Midterm grade', value: null, unit: '' },
       { feature: 'quiz_avg', label: 'Quiz average', value: 61, unit: '%' },
       { feature: 'activity_avg', label: 'Activity average', value: 70, unit: '%' },

@@ -53,7 +53,7 @@ Draw or show this:
 Browser (HTML, CSS, JS)  ──https──►  Express server (Node.js)  ──►  PostgreSQL (Neon)
   worklist, student page,              routes + validation               users, sections, students,
   import, model report                 CSV import  ──►  Random Forest    records, predictions,
-                                       (src/ml, models/model-v1.json)    follow-ups, audit log
+                                       (src/ml, models/model-v2.json)    follow-ups, audit log
 ```
 
 - **Front end:** plain HTML, CSS and JavaScript. No framework, so each page is small and fast on a
@@ -73,13 +73,13 @@ Browser (HTML, CSS, JS)  ──https──►  Express server (Node.js)  ──�
 ## 3. AI integration (S1)
 
 - **Task:** classify a student into Excellent, Good, Average or At-Risk from eight values:
-  attendance, weekly study hours, prelim grade, midterm grade (may be blank), quiz average,
+  attendance, weekly study hours, early-term grade, midterm grade (may be blank), quiz average,
   activity average, previous semester GWA and participation.
 - **Model:** a Random Forest that we wrote ourselves in `src/ml/`. No AI library.
 - **Training:** `npm run train`. The pipeline removes duplicates, fills missing values, caps
   outliers, tries 12 forest settings with 5-fold cross-validation, then scores the chosen forest on
   a test set it never saw (400 of 2,000 records).
-- **Where it runs:** the trained forest is one file, `models/model-v1.json`. When an adviser
+- **Where it runs:** the trained forest is one file, `models/model-v2.json`. When an adviser
   imports a CSV, the server loads that file and scores every student. Nothing leaves our server.
 - **Reasons:** for each student we compare each input with a typical Good student, measure the gap
   in standard deviations, and weigh it by how much the model relies on that input. The top three
@@ -116,7 +116,7 @@ Use the tunnel link. About 4½ minutes.
    to the worklist: some students moved levels (three At-Risk students improved, several slipped).
    Open a student and show **Earlier weeks**. (50 s)
 8. **Model report.** Show the Prototype banner, the baseline comparison, the confusion matrix and
-   the most important inputs (prelim and midterm grades). (40 s)
+   the most important inputs (early-term and midterm grades). (40 s)
 9. **Phone.** Hold up the phone that is already signed in and show the worklist as cards. (20 s)
 
 If there is time, about 60 seconds more, show the admin side:

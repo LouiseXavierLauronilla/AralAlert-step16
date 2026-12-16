@@ -60,7 +60,7 @@ npm install
 cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
 # edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD (keep NODE_ENV=development)
 npm run db:migrate      # creates the tables (safe to run again)
-npm run seed            # admin, demo accounts, 80 made-up students, model v1 (safe to run again)
+npm run seed            # admin, demo accounts, 80 made-up students, model v2 (safe to run again)
 npm run dev             # http://localhost:3000
 ```
 
@@ -102,7 +102,7 @@ secure cookie doing its job. For work on your own computer, use `NODE_ENV=develo
 
 **AI model.** A Random Forest classifier written by us in `src/ml/` (no AI library, no outside
 service). Input: eight class-record values. Output: a risk level (Excellent, Good, Average or
-At-Risk) and a probability for each level. The trained model is the file `models/model-v1.json`,
+At-Risk) and a probability for each level. The trained model is the file `models/model-v2.json`,
 which the server loads at startup. A Logistic Regression written by us is the baseline it is
 compared with.
 
@@ -172,12 +172,12 @@ service.
 | `npm run predict`       | Predicts one student from the command line (see "Try the model")    |
 | `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)        |
 | `npm run db:migrate`    | Applies the SQL files in `db/migrations/` that have not run yet     |
-| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v1     |
+| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v2     |
 
 ## The AI model
 
 AralAlert predicts each student's end-of-term risk level (Excellent, Good, Average or At-Risk) from
-eight values: attendance, weekly study hours, prelim grade, midterm grade (optional early in the
+eight values: attendance, weekly study hours, early-term grade, midterm grade (optional early in the
 term), quiz average, activity average, previous semester GWA and participation. Grade bands live in
 `src/ml/config.js`.
 
@@ -196,8 +196,8 @@ Everything in `src/ml/` is our own code, with no AI library and no outside AI se
 
 `npm run train` runs 5-fold cross-validation over 12 forest settings (about a minute and a half),
 then scores the chosen forest and the baseline on a 20% test set that training never sees. Add
-`-- --reuse models/model-v1.json` to skip the grid search and reuse that model's settings. The
-server loads `models/model-v1.json` at startup and refuses to start without it.
+`-- --reuse models/model-v2.json` to skip the grid search and reuse that model's settings. The
+server loads `models/model-v2.json` at startup and refuses to start without it.
 
 Results for model v1 (full report in `models/model-v1.report.txt`):
 
@@ -210,7 +210,7 @@ Results for model v1 (full report in `models/model-v1.report.txt`):
 
 The test scores are just under the targets while cross-validation is above them. The test set has
 105 At-Risk students, so the 0.012 recall gap is about one student. We did not retune on the test
-set to close it, since that would make the test score meaningless. Prelim and midterm grades are by
+set to close it, since that would make the test score meaningless. Early-term and midterm grades are by
 far the strongest signals. The forest beats the baseline on macro F1 by only 0.012, and the
 baseline has slightly higher At-Risk recall on the test set; we report both as they are.
 
@@ -231,7 +231,7 @@ quizzes, recitation and projects recorded before the midterm exam.
 Results for model v2 on the made-up CC 316 data (`models/model-v2.report.txt`): macro F1 0.870 and
 At-Risk recall 0.879 on the test set, accuracy 86.5%, against 0.852 macro F1 for the baseline. These
 numbers come from invented students, so they show the pipeline works. They do not say how well the
-system would do on a real class. The running app still uses model v1 until the switch-over step.
+system would do on a real class. The running app uses model v2; running `npm run seed` once on a database that has model v1 makes v2 the active model.
 
 **UCI cross-check.** Download "Student Performance" from
 [UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put

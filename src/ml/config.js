@@ -44,7 +44,14 @@ export const FEATURES = [
     max: 40,
     higherIsBetter: true,
   },
-  { name: 'prelim_grade', label: 'Prelim grade', unit: '', min: 1, max: 5, higherIsBetter: false },
+  {
+    name: 'prelim_grade',
+    label: 'Early-term grade',
+    unit: '',
+    min: 1,
+    max: 5,
+    higherIsBetter: false,
+  },
   {
     name: 'midterm_grade',
     label: 'Midterm grade',

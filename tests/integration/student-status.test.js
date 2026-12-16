@@ -117,8 +117,19 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
     expect(mine.body.reasons[0].feature).toBe('attendance_rate');
     expect(theirs.body.reasons[0].feature).toBe('quiz_avg');
     expect(mine.body).not.toHaveProperty('student');
-    expect(JSON.stringify(mine.body)).not.toContain(String(ben.record.id));
-    expect(JSON.stringify(mine.body)).not.toContain(String(ben.user.id));
+    // Look at the keys, not at digits: "2" also appears in the school year and in scores.
+    const keys = [];
+    const collect = (value) => {
+      if (value && typeof value === 'object') {
+        for (const [key, inner] of Object.entries(value)) {
+          keys.push(key);
+          collect(inner);
+        }
+      }
+    };
+    collect(mine.body);
+    expect(keys.filter((key) => /^id$|Id$/.test(key))).toEqual([]);
+    expect(JSON.stringify(mine.body)).not.toContain('Reyes');
   });
 
   it('does not let a student open another student by putting an id in the address', async () => {
@@ -144,7 +155,7 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
             direction: 'worse',
             value: 4.2,
             reference: 2,
-            text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+            text: 'Early-term grade is 4.2, worse than the 2 of a typical Good student.',
           },
         ],
         actions: [
@@ -167,10 +178,12 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
     expect(res.body.midtermNote).toBe(MIDTERM_NOTE);
     expect(res.body.numbers.find((n) => n.feature === 'midterm_grade').value).toBeNull();
     expect(res.body.reasons[0].text).toBe(
-      'Compared with students who are doing well in CC 316, your prelim grade is weaker.',
+      'Compared with students who are doing well in CC 316, your early-term grade is weaker.',
     );
     expect(
-      res.body.actions.some((a) => a.text.includes('Review the topics from the prelim exam')),
+      res.body.actions.some((a) =>
+        a.text.includes('Review the topics from the early weeks of the term'),
+      ),
     ).toBe(true);
     expect(res.body).not.toHaveProperty('probabilities');
     expect(res.body).not.toHaveProperty('history');

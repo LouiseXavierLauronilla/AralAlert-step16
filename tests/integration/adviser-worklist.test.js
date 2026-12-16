@@ -66,7 +66,7 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
       name: 'Applications Development and Emerging Technologies',
     });
     expect(body.students[0].action).toBe(
-      'Offer a catch-up session on the CC 316 lessons covered in the prelim exam.',
+      'Offer a catch-up session on the CC 316 lessons covered before the midterm exam.',
     );
   });
 
@@ -112,7 +112,7 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
       value: 4.2,
       reference: 2,
       direction: 'worse',
-      text: 'Prelim grade is 4.2, worse than the 2 of a typical Good student.',
+      text: 'Early-term grade is 4.2, worse than the 2 of a typical Good student.',
     };
     await insertPrediction(pool, await student('Cruz'), {
       riskLevel: 'At-Risk',
@@ -120,7 +120,7 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
     });
 
     expect((await worklist())[0].topReason).toBe(
-      'Prelim grade is 4.20, worse than the 2.00 of a typical Good student.',
+      'Early-term grade is 4.20, worse than the 2.00 of a typical Good student.',
     );
   });
 

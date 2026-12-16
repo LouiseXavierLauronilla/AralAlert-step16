@@ -47,7 +47,7 @@ The CSV has one row per student:
 | `student_no`, `first_name`, `last_name` | Who the student is (pseudonyms are fine) | text                   |
 | `attendance_rate`                       | Share of classes attended                | 0 to 100               |
 | `study_hours_week`                      | Self-reported study hours a week         | 0 to 40                |
-| `prelim_grade`                          | Prelim grade, 1.00 is best               | 1 to 5                 |
+| `prelim_grade`                          | Early-term grade, 1.00 is best           | 1 to 5                 |
 | `midterm_grade`                         | Midterm grade, **may be blank**          | 1 to 5                 |
 | `quiz_avg`, `activity_avg`              | Average scores                           | 0 to 100               |
 | `prev_gwa`                              | Previous semester GWA                    | 1 to 5                 |
