@@ -43,6 +43,17 @@ export function createModelReportRouter({ pool }) {
         macroF1: metrics.baseline.test.macroF1,
         atRiskRecall: metrics.baseline.test.perClass['At-Risk'].recall,
       },
+      // Older model bundles (before the three-algorithm comparison) have no comparison list.
+      comparison: metrics.comparison
+        ? metrics.comparison.map((entry) => ({
+            algorithm: entry.algorithm,
+            cvMacroF1: entry.cv.macroF1,
+            cvStd: entry.cv.std,
+            macroF1: entry.test.macroF1,
+            accuracy: entry.test.accuracy,
+            atRiskRecall: entry.test.perClass['At-Risk'].recall,
+          }))
+        : null,
       targets: model.targets,
       confusionMatrix: metrics.test.confusionMatrix,
       importance: [...model.featureImportance]

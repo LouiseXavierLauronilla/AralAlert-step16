@@ -28,6 +28,7 @@ import {
 } from './metrics.js';
 import { fitPreprocessor, removeDuplicates, rowsToMatrix, transform } from './preprocessing.js';
 import { createRng } from './random.js';
+import { buildTree, predictTree } from './tree.js';
 
 export const DEFAULT_GRID = {
   nEstimators: [50, 100, 200],
@@ -119,6 +120,26 @@ function tuneThreshold(oof) {
   return { atRiskThreshold: chosen.threshold, tuning };
 }
 
+// Wraps a single tree's prediction as a 1-vs-0 vote share vector so it can
+// use the same CV, threshold tuning and evaluation helpers as the other models.
+function treeShares(tree, X) {
+  return X.map((row) => {
+    const shares = new Array(N_CLASSES).fill(0);
+    shares[predictTree(tree, row)] = 1;
+    return shares;
+  });
+}
+
+function scoreComparator(preparedFolds, Xtrain, ytrain, Xtest, ytest, fitShares) {
+  const oof = outOfFold(preparedFolds, fitShares);
+  const decision = tuneThreshold(oof);
+  const test = evaluate(
+    ytest,
+    fitShares(Xtrain, ytrain, Xtest).map((s) => decideClass(s, decision.atRiskThreshold)),
+  );
+  return { cv: cvScore(oof), decision, test };
+}
+
 // Highest mean macro F1 wins; on a tie, the smaller and faster forest.
 function bestOf(scored) {
   return [...scored].sort(
@@ -167,24 +188,37 @@ export function trainModel(
   const best = bestOf(scored);
   const decision = tuneThreshold(best.oof);
 
-  const baselineOof = outOfFold(preparedFolds, (Xa, ya, Xb) =>
-    probabilitiesLogistic(trainLogistic(Xa, ya, { nClasses: N_CLASSES }), Xb),
-  );
-  const baselineDecision = tuneThreshold(baselineOof);
-
   onProgress({ step: 'final model' });
   const preprocess = fitPreprocessor(Xtrain);
   const XtrainReady = transform(Xtrain, preprocess);
   const XtestReady = transform(Xtest, preprocess);
   const forest = trainForest(XtrainReady, ytrain, forestOptions(best.params, seed));
-  const baseline = trainLogistic(XtrainReady, ytrain, { nClasses: N_CLASSES });
   const predict = (Xs) => predictForest(forest, Xs, decision.atRiskThreshold);
   const test = evaluate(ytest, predict(XtestReady));
-  const baselineTest = evaluate(
+
+  // Separate RNG so the Decision Tree never shifts the shared RNG used for
+  // permutation feature importance on the Random Forest.
+  const treeOpts = {
+    nClasses: N_CLASSES,
+    maxDepth: best.params.maxDepth,
+    maxFeatures: 1,
+    rng: createRng(seed + 1),
+  };
+  const tree = scoreComparator(
+    preparedFolds,
+    XtrainReady,
+    ytrain,
+    XtestReady,
     ytest,
-    probabilitiesLogistic(baseline, XtestReady).map((p) =>
-      decideClass(p, baselineDecision.atRiskThreshold),
-    ),
+    (Xa, ya, Xb) => treeShares(buildTree(Xa, ya, treeOpts), Xb),
+  );
+  const baseline = scoreComparator(
+    preparedFolds,
+    XtrainReady,
+    ytrain,
+    XtestReady,
+    ytest,
+    (Xa, ya, Xb) => probabilitiesLogistic(trainLogistic(Xa, ya, { nClasses: N_CLASSES }), Xb),
   );
 
   onProgress({ step: 'feature importance' });
@@ -236,10 +270,15 @@ export function trainModel(
       cv: best.cv,
       baseline: {
         algorithm: 'LogisticRegression',
-        test: baselineTest,
-        cv: cvScore(baselineOof),
-        decision: baselineDecision,
+        test: baseline.test,
+        cv: baseline.cv,
+        decision: baseline.decision,
       },
+      comparison: [
+        { algorithm: 'Random Forest', cv: best.cv, test },
+        { algorithm: 'Decision Tree', cv: tree.cv, test: tree.test },
+        { algorithm: 'Logistic Regression', cv: baseline.cv, test: baseline.test },
+      ],
     },
     targets: {
       macroF1: {
@@ -253,8 +292,8 @@ export function trainModel(
         met: atRiskRecall >= TARGETS.atRiskRecall,
       },
       beatsBaseline: {
-        value: test.macroF1 - baselineTest.macroF1,
-        met: test.macroF1 > baselineTest.macroF1,
+        value: test.macroF1 - baseline.test.macroF1,
+        met: test.macroF1 > baseline.test.macroF1,
       },
     },
     gridSearch: bestParams

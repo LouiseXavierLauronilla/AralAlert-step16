@@ -40,6 +40,7 @@ const row = (head, ...cells) =>
   );
 
 const score = (n) => n.toFixed(3);
+const pct1 = (n) => `${(n * 100).toFixed(1)}%`;
 
 function banner(report) {
   if (!report.synthetic) return null;
@@ -107,21 +108,38 @@ function scores({ test, targets, baseline }) {
         ),
         row(
           'At-Risk students caught (recall)',
-          `${(targets.atRiskRecall.value * 100).toFixed(1)}%`,
+          pct1(targets.atRiskRecall.value),
           percent(targets.atRiskRecall.target),
           met(targets.atRiskRecall),
-          `${(baseline.atRiskRecall * 100).toFixed(1)}%`,
+          pct1(baseline.atRiskRecall),
         ),
-        row(
-          'Accuracy',
-          `${(test.accuracy * 100).toFixed(1)}%`,
-          'None',
-          '',
-          `${(baseline.accuracy * 100).toFixed(1)}%`,
-        ),
+        row('Accuracy', pct1(test.accuracy), 'None', '', pct1(baseline.accuracy)),
       ],
     ),
     el('p', { class: 'note', text: 'The baseline is a Logistic Regression on the same test set.' }),
+  );
+}
+
+function comparison({ comparison: rows }) {
+  if (!rows?.length) return null;
+  return block(
+    'Algorithm comparison',
+    el('p', {
+      class: 'note',
+      text: 'Random Forest, Decision Tree and Logistic Regression on the same cross-validation folds and 20% test set.',
+    }),
+    table(
+      ['Algorithm', 'CV macro F1', 'Test macro F1', 'Accuracy', 'At-Risk recall'],
+      rows.map((r) =>
+        row(
+          r.algorithm,
+          score(r.cvMacroF1),
+          score(r.macroF1),
+          pct1(r.accuracy),
+          pct1(r.atRiskRecall),
+        ),
+      ),
+    ),
   );
 }
 
@@ -211,6 +229,7 @@ try {
       subjectBlock(report),
       data(report),
       scores(report),
+      comparison(report),
       perLevel(report),
       confusion(report),
       importance(report),

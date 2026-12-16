@@ -50,6 +50,21 @@ function confusionTable(matrix) {
   return lines;
 }
 
+function comparisonTable(comparison) {
+  if (!comparison?.length) return [];
+  const lines = [
+    '',
+    'Algorithm comparison (same folds and 20% test set):',
+    `  ${pad('Algorithm', 22)}${padLeft('CV macro F1', 12)}${padLeft('Test macro F1', 15)}${padLeft('Accuracy', 10)}${padLeft('At-Risk recall', 16)}`,
+  ];
+  for (const row of comparison) {
+    lines.push(
+      `  ${pad(row.algorithm, 22)}${padLeft(num(row.cv.macroF1), 12)}${padLeft(num(row.test.macroF1), 15)}${padLeft(pct(row.test.accuracy), 10)}${padLeft(pct(row.test.perClass['At-Risk'].recall), 16)}`,
+    );
+  }
+  return lines;
+}
+
 function subjectLines(subject) {
   if (!subject) return [];
   return [
@@ -98,6 +113,7 @@ export function formatReport(bundle) {
     `Logistic Regression baseline on the same test set (At-Risk threshold ${baseline.decision.atRiskThreshold}, tuned the same way):`,
     ...scoreTable(baseline.test),
     `  Cross-validation macro F1 ${num(baseline.cv.macroF1)} ± ${num(baseline.cv.std)}`,
+    ...comparisonTable(metrics.comparison),
     '',
     'Feature importance (drop in macro F1 when the feature is shuffled):',
     ...bundle.featureImportance.map(

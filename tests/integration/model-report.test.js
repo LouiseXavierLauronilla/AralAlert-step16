@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { generateDataset } from '../../scripts/generate-dataset.js';
+import { trainModel } from '../../src/ml/trainer.js';
+import { storeModel } from '../../src/services/models.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 import { insertActiveModel } from '../helpers/model.js';
 import { SUBJECT_PROFILE } from '../../src/ml/subject.js';
@@ -61,6 +64,43 @@ describe.skipIf(!hasTestDb)('model report', () => {
       'Term examination',
     ]);
     expect(res.body.subject.assumptions.length).toBeGreaterThan(0);
+  });
+
+  it('returns null for comparison on an older model without comparison data', async () => {
+    const trained = trainModel(generateDataset({ rows: 120, seed: 5 }), {
+      bestParams: { nEstimators: 5, maxFeatures: 0.5, maxDepth: 3 },
+      folds: 2,
+      seed: 1,
+      version: 97,
+    });
+    const { comparison: _omitted, ...olderMetrics } = trained.metrics;
+    await storeModel(pool, { ...trained, metrics: olderMetrics });
+    const res = await (await as('adviser')).get('/api/model/report');
+    expect(res.status).toBe(200);
+    expect(res.body.comparison).toBeNull();
+  });
+
+  it('returns the three-algorithm comparison when present on the active model', async () => {
+    const trained = trainModel(generateDataset({ rows: 120, seed: 5 }), {
+      bestParams: { nEstimators: 5, maxFeatures: 0.5, maxDepth: 3 },
+      folds: 2,
+      seed: 1,
+      version: 98,
+    });
+    await storeModel(pool, trained);
+    const res = await (await as('adviser')).get('/api/model/report');
+    expect(res.status).toBe(200);
+    expect(res.body.comparison.map((c) => c.algorithm)).toEqual([
+      'Random Forest',
+      'Decision Tree',
+      'Logistic Regression',
+    ]);
+    for (const row of res.body.comparison) {
+      expect(row.cvMacroF1).toBeGreaterThan(0);
+      expect(row.macroF1).toBeGreaterThan(0);
+      expect(row.accuracy).toBeGreaterThan(0);
+      expect(row.atRiskRecall).toBeGreaterThanOrEqual(0);
+    }
   });
 
   it('answers 401 to a visitor and 403 to a student', async () => {

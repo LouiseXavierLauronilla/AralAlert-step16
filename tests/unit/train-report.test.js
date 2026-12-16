@@ -33,6 +33,23 @@ describe('formatReport', () => {
     expect(report).toMatch(/Logistic Regression/);
   });
 
+  it('includes the three-algorithm comparison table when present and still formats older models', () => {
+    expect(report).toContain('Algorithm comparison');
+    expect(report).toContain('Random Forest');
+    expect(report).toContain('Decision Tree');
+    expect(report).toContain('Logistic Regression');
+    expect(report).toContain('CV macro F1');
+    expect(report).toContain('Test macro F1');
+    expect(report).toContain('At-Risk recall');
+
+    const older = formatReport({
+      ...bundle,
+      metrics: { ...bundle.metrics, comparison: undefined },
+    });
+    expect(older).not.toContain('Decision Tree');
+    expect(older).toContain('Logistic Regression');
+  });
+
   it('says whether each quality target was met', () => {
     expect(report).toMatch(/Macro F1 >= 0\.80: (met|NOT met)/);
     expect(report).toMatch(/At-Risk recall >= 0\.85: (met|NOT met)/);

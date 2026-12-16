@@ -70,6 +70,27 @@ describe('trainModel', () => {
     expect(bundle.metrics.cv.folds).toHaveLength(3);
   });
 
+  it('compares Random Forest, Decision Tree and Logistic Regression on the same split and folds', () => {
+    const { comparison } = bundle.metrics;
+    expect(comparison.map((c) => c.algorithm)).toEqual([
+      'Random Forest',
+      'Decision Tree',
+      'Logistic Regression',
+    ]);
+    for (const entry of comparison) {
+      expect(entry.cv.folds).toHaveLength(3);
+      expect(entry.cv.macroF1).toBeGreaterThan(0.4);
+      expect(entry.test.macroF1).toBeGreaterThan(0.4);
+      expect(Object.keys(entry.test.perClass)).toEqual(RISK_LEVELS);
+      const total = entry.test.confusionMatrix.flat().reduce((s, v) => s + v, 0);
+      expect(total).toBe(bundle.dataset.testRows);
+    }
+    expect(comparison[0].cv).toEqual(bundle.metrics.cv);
+    expect(comparison[0].test).toEqual(bundle.metrics.test);
+    expect(comparison[2].cv).toEqual(bundle.metrics.baseline.cv);
+    expect(comparison[2].test).toEqual(bundle.metrics.baseline.test);
+  });
+
   it('ranks the eight features by permutation importance', () => {
     expect(bundle.featureImportance.map((f) => f.feature).sort()).toEqual(
       [...FEATURE_NAMES].sort(),
