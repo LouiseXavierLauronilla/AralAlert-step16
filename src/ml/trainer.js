@@ -28,6 +28,7 @@ import {
 } from './metrics.js';
 import { fitPreprocessor, removeDuplicates, rowsToMatrix, transform } from './preprocessing.js';
 import { createRng } from './random.js';
+import { SUBJECT_PROFILE } from './subject.js';
 import { buildTree, predictTree } from './tree.js';
 
 export const DEFAULT_GRID = {
@@ -140,6 +141,62 @@ function scoreComparator(preparedFolds, Xtrain, ytrain, Xtest, ytest, fitShares)
   return { cv: cvScore(oof), decision, test };
 }
 
+function buildProfile({ inputRows, rows, removed, X, y, trainIdx, testIdx, subject }) {
+  const countsFor = (indices) => {
+    const counts = Object.fromEntries(RISK_LEVELS.map((level) => [level, 0]));
+    for (const i of indices) counts[RISK_LEVELS[y[i]]] += 1;
+    return counts;
+  };
+  const allIdx = rows.map((_, i) => i);
+  const midtermIdx = FEATURE_NAMES.indexOf('midterm_grade');
+  const blankMidterms = X.filter((r) => r[midtermIdx] === null).length;
+  const pctOf = (part, total) => (total > 0 ? Number(((part / total) * 100).toFixed(2)) : 0);
+
+  const featuresByLevel = Object.fromEntries(
+    RISK_LEVELS.map((level, c) => {
+      const levelRows = X.filter((_, i) => y[i] === c);
+      const stats = Object.fromEntries(
+        FEATURE_NAMES.map((name, j) => {
+          const vals = levelRows.map((r) => r[j]).filter((v) => v !== null);
+          if (vals.length === 0) return [name, { min: null, max: null, avg: null }];
+          let min = Infinity;
+          let max = -Infinity;
+          let sum = 0;
+          for (const v of vals) {
+            if (v < min) min = v;
+            if (v > max) max = v;
+            sum += v;
+          }
+          return [name, { min, max, avg: Number((sum / vals.length).toFixed(2)) }];
+        }),
+      );
+      return [level, stats];
+    }),
+  );
+
+  const subjectInfo = subject ?? SUBJECT_PROFILE;
+  return {
+    counts: {
+      train: countsFor(trainIdx),
+      test: countsFor(testIdx),
+      all: countsFor(allIdx),
+    },
+    blankMidterms,
+    blankMidtermPercent: pctOf(blankMidterms, rows.length),
+    duplicatePercent: pctOf(removed, inputRows.length),
+    featuresByLevel,
+    subject: {
+      code: subjectInfo.code,
+      name: subjectInfo.name,
+      gradingWeights: subjectInfo.gradingParts.map(({ key, label, weight }) => ({
+        key,
+        label,
+        weight,
+      })),
+    },
+  };
+}
+
 // Highest mean macro F1 wins; on a tie, the smaller and faster forest.
 function bestOf(scored) {
   return [...scored].sort(
@@ -171,6 +228,7 @@ export function trainModel(
   if (y.includes(-1)) throw new Error('Every row needs a valid risk_level before training.');
 
   const { trainIdx, testIdx } = stratifiedSplit(y, TEST_SHARE, rng);
+  const profile = buildProfile({ inputRows, rows, removed, X, y, trainIdx, testIdx, subject });
   const Xtrain = pick(X, trainIdx);
   const ytrain = pick(y, trainIdx);
   const Xtest = pick(X, testIdx);
@@ -255,6 +313,7 @@ export function trainModel(
     labels: RISK_LEVELS,
     bands: RISK_BANDS,
     subject,
+    profile,
     params: best.params,
     decision,
     dataset: {

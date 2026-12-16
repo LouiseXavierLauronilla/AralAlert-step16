@@ -1,4 +1,4 @@
-AralAlert model v2 (RandomForest), trained 2026-12-15T20:13:12.721Z
+AralAlert model v2 (RandomForest), trained 2026-12-16T19:50:09.724Z
 Subject: CC 316 Applications Development and Emerging Technologies (lecture subject)
   Status: Grading rules to be confirmed against the syllabus and the class record
   Grading: Quizzes 30%, Graded oral recitation 20%, Projects, assignments, final reports 10%, Term examination 40%
@@ -54,6 +54,12 @@ Logistic Regression baseline on the same test set (At-Risk threshold 0.5, tuned 
   At-Risk          0.932    0.833   0.880     66
   Accuracy 86.0%, macro F1 0.852
   Cross-validation macro F1 0.817 ± 0.025
+
+Algorithm comparison (same folds and 20% test set):
+  Algorithm              CV macro F1  Test macro F1  Accuracy  At-Risk recall
+  Random Forest                0.833          0.870     86.5%           87.9%
+  Decision Tree                0.800          0.835     84.0%           83.3%
+  Logistic Regression          0.817          0.852     86.0%           83.3%
 
 Feature importance (drop in macro F1 when the feature is shuffled):
   prelim_grade         0.207 ± 0.030

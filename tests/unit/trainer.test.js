@@ -104,6 +104,82 @@ describe('trainModel', () => {
     expect(bundle.referenceProfile.attendance_rate).toBeGreaterThan(70);
   });
 
+  it('builds a dataset profile whose counts add up to the rows and percentages add up to 100', () => {
+    const { profile, dataset } = bundle;
+    const sumCounts = (obj) => RISK_LEVELS.reduce((sum, level) => sum + obj[level], 0);
+    const totalRows = dataset.trainRows + dataset.testRows;
+
+    expect(sumCounts(profile.counts.train)).toBe(dataset.trainRows);
+    expect(sumCounts(profile.counts.test)).toBe(dataset.testRows);
+    expect(sumCounts(profile.counts.all)).toBe(totalRows);
+
+    for (const level of RISK_LEVELS) {
+      expect(profile.counts.train[level] + profile.counts.test[level]).toBe(
+        profile.counts.all[level],
+      );
+    }
+
+    const levelShareSum = RISK_LEVELS.reduce(
+      (sum, level) => sum + (profile.counts.all[level] / totalRows) * 100,
+      0,
+    );
+    expect(levelShareSum).toBeCloseTo(100, 6);
+
+    const splitPercentSum =
+      (dataset.trainRows / totalRows) * 100 + (dataset.testRows / totalRows) * 100;
+    expect(splitPercentSum).toBeCloseTo(100, 6);
+
+    const nonBlankMidtermPercent = ((totalRows - profile.blankMidterms) / totalRows) * 100;
+    expect(profile.blankMidtermPercent + nonBlankMidtermPercent).toBeCloseTo(100, 1);
+    expect(profile.blankMidtermPercent).toBeGreaterThan(0);
+
+    const keptPercent = ((dataset.rowsRead - dataset.duplicatesRemoved) / dataset.rowsRead) * 100;
+    expect(profile.duplicatePercent + keptPercent).toBeCloseTo(100, 1);
+    expect(profile.duplicatePercent).toBeGreaterThan(0);
+  });
+
+  it('records raw min, max, average per level and the subject grading weights in profile', () => {
+    const { profile } = bundle;
+    expect(Object.keys(profile.featuresByLevel)).toEqual(RISK_LEVELS);
+    for (const level of RISK_LEVELS) {
+      expect(Object.keys(profile.featuresByLevel[level])).toEqual(FEATURE_NAMES);
+      for (const name of FEATURE_NAMES) {
+        const stat = profile.featuresByLevel[level][name];
+        expect(stat.min).toBeLessThanOrEqual(stat.avg);
+        expect(stat.avg).toBeLessThanOrEqual(stat.max);
+      }
+      expect(profile.featuresByLevel[level].attendance_rate.min).toBeGreaterThanOrEqual(0);
+      expect(profile.featuresByLevel[level].attendance_rate.max).toBeLessThanOrEqual(100);
+      expect(profile.featuresByLevel[level].prelim_grade.min).toBeGreaterThanOrEqual(1);
+      expect(profile.featuresByLevel[level].prelim_grade.max).toBeLessThanOrEqual(5);
+    }
+
+    expect(profile.subject.code).toBe(SUBJECT_PROFILE.code);
+    expect(profile.subject.name).toBe(SUBJECT_PROFILE.name);
+    expect(profile.subject.gradingWeights).toEqual(SUBJECT_PROFILE.gradingParts);
+    const weightPercentSum = profile.subject.gradingWeights.reduce(
+      (sum, part) => sum + part.weight * 100,
+      0,
+    );
+    expect(weightPercentSum).toBeCloseTo(100, 6);
+    expect(bundleWithoutSubject.profile.subject.code).toBe(SUBJECT_PROFILE.code);
+  });
+
+  it('handles a risk level with all blank midterms in the profile without failing', () => {
+    const noExcellentMidterms = rows.map((r) =>
+      r.risk_level === 'Excellent' ? { ...r, midterm_grade: null } : r,
+    );
+    const partial = trainModel(noExcellentMidterms, {
+      ...options,
+      bestParams: { nEstimators: 5, maxFeatures: 0.5, maxDepth: 3 },
+    });
+    expect(partial.profile.featuresByLevel.Excellent.midterm_grade).toEqual({
+      min: null,
+      max: null,
+      avg: null,
+    });
+  });
+
   it('checks the results against the quality targets', () => {
     expect(bundle.targets).toEqual({
       macroF1: {
