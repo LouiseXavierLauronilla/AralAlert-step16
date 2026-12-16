@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { generateDataset } from '../../scripts/generate-dataset.js';
+import { verifyMetrics } from '../../public/js/pages/report-metrics.js';
 import { trainModel } from '../../src/ml/trainer.js';
 import { storeModel } from '../../src/services/models.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
@@ -41,6 +42,18 @@ describe.skipIf(!hasTestDb)('model report', () => {
     expect(res.body.confusionMatrix[3]).toEqual([0, 0, 8, 58]);
     expect(res.body.importance[0].label).toBe('Early-term grade');
     expect(res.body.importance).toHaveLength(8);
+    expect(res.body.profile).toBeTruthy();
+    expect(res.body.profile.counts.all).toBeDefined();
+    expect(verifyMetrics(res.body.confusionMatrix, res.body.labels, res.body.test).allMatch).toBe(
+      true,
+    );
+  });
+
+  it('returns null for profile on an older model without dataset profile data', async () => {
+    await insertActiveModel(pool, { profile: undefined });
+    const res = await (await as('adviser')).get('/api/model/report');
+    expect(res.status).toBe(200);
+    expect(res.body.profile).toBeNull();
   });
 
   it('says no subject for a model file that was trained before one was chosen', async () => {

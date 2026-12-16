@@ -34,3 +34,84 @@
   margin: var(--space-3) 0 0;
   padding-left: 1.2em;
 }
+
+.subhead {
+  margin-top: var(--space-4);
+  font-size: var(--text-base);
+}
+
+.profile-bars {
+  display: grid;
+  grid-template-columns: max-content minmax(5rem, 20rem) max-content;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.bar-track {
+  height: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--paper-ruled);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--pen);
+}
+
+.bar-fill--excellent {
+  background: var(--risk-excellent);
+}
+
+.bar-fill--good {
+  background: var(--risk-good);
+}
+
+.bar-fill--average {
+  background: var(--risk-average);
+}
+
+.bar-fill--at-risk {
+  background: var(--risk-at-risk);
+}
+
+.bar-value {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+
+.split-bar {
+  display: flex;
+  max-width: 30rem;
+  height: 0.9rem;
+  margin-top: var(--space-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+}
+
+.split-seg {
+  height: 100%;
+}
+
+.split-seg--train {
+  background: var(--pen);
+}
+
+.split-seg--test {
+  background: var(--ink-soft);
+}
+
+.self-check {
+  font-weight: 700;
+}
+
+.self-check--ok {
+  color: var(--risk-good);
+}
+
+.self-check--mismatch {
+  color: var(--alert);
+}

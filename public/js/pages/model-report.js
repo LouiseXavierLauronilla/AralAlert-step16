@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { initLayout } from '../layout.js';
 import { announce, el } from '../ui.js';
+import { computePercentages, verifyMetrics } from './report-metrics.js';
 import { percent, riskBadge } from './risk.js';
 import { showSubject } from './subject.js';
 
@@ -31,16 +32,37 @@ const table = (headings, rows) =>
     ),
   );
 
-const row = (head, ...cells) =>
-  el(
-    'tr',
-    {},
-    el('th', { scope: 'row' }, head),
-    cells.map((c) => el('td', { text: c })),
-  );
+const cell = (c) => (typeof c === 'string' ? el('td', { text: c }) : el('td', {}, c));
+
+const row = (head, ...cells) => el('tr', {}, el('th', { scope: 'row' }, head), cells.map(cell));
 
 const score = (n) => n.toFixed(3);
 const pct1 = (n) => `${(n * 100).toFixed(1)}%`;
+
+const LEVEL_FILL_CLASS = {
+  Excellent: 'bar-fill--excellent',
+  Good: 'bar-fill--good',
+  Average: 'bar-fill--average',
+  'At-Risk': 'bar-fill--at-risk',
+};
+
+function cssBar(percentValue, fillClass = '') {
+  const fill = el('div', {
+    class: ['bar-fill', fillClass].filter(Boolean).join(' '),
+  });
+  fill.style.width = `${Math.max(0, Math.min(100, percentValue)).toFixed(2)}%`;
+  return el('div', { class: 'bar-track', 'aria-hidden': 'true' }, fill);
+}
+
+function checkMark(matched) {
+  return el('span', {
+    class: matched ? 'self-check self-check--ok' : 'self-check self-check--mismatch',
+    title: matched ? 'Recomputed from the confusion matrix' : 'Does not match the confusion matrix',
+    text: matched ? '✓' : '✗',
+  });
+}
+
+const checkedScore = (text, matched) => [el('span', { text }), ' ', checkMark(matched)];
 
 function banner(report) {
   if (!report.synthetic) return null;
@@ -92,8 +114,90 @@ function data({ dataset, version, algorithm, trainedAt }) {
   );
 }
 
-function scores({ test, targets, baseline }) {
+function datasetProfile({ profile, dataset, labels }) {
+  if (!profile) return null;
+  const pcts = computePercentages(profile, dataset, labels);
+  const trainSeg = el('div', { class: 'split-seg split-seg--train' });
+  trainSeg.style.flexGrow = String(pcts.split.trainRows);
+  const testSeg = el('div', { class: 'split-seg split-seg--test' });
+  testSeg.style.flexGrow = String(pcts.split.testRows);
+
+  return block(
+    'Dataset profile',
+    el('h3', { class: 'subhead', text: 'Class balance across all records' }),
+    el(
+      'div',
+      { class: 'profile-bars' },
+      pcts.levels.flatMap(({ level, count, percent: share }) => [
+        riskBadge(level),
+        cssBar(share, LEVEL_FILL_CLASS[level]),
+        el('span', {
+          class: 'bar-value',
+          text: `${share.toFixed(1)}% (${count.toLocaleString('en-US')})`,
+        }),
+      ]),
+    ),
+    el('h3', { class: 'subhead', text: 'Training and test split' }),
+    el('div', { class: 'split-bar', 'aria-hidden': 'true' }, trainSeg, testSeg),
+    el(
+      'p',
+      { class: 'note' },
+      `${pcts.split.trainPercent.toFixed(1)}% training (${pcts.split.trainRows.toLocaleString('en-US')}) · ${pcts.split.testPercent.toFixed(1)}% testing (${pcts.split.testRows.toLocaleString('en-US')})`,
+    ),
+    el('h3', { class: 'subhead', text: 'Missing values and duplicates' }),
+    el('div', { class: 'profile-bars' }, [
+      el('span', { text: 'Blank midterms' }),
+      cssBar(pcts.blankMidtermPercent),
+      el('span', {
+        class: 'bar-value',
+        text:
+          profile.blankMidterms !== undefined
+            ? `${pcts.blankMidtermPercent.toFixed(1)}% (${profile.blankMidterms.toLocaleString('en-US')} of ${pcts.total.toLocaleString('en-US')})`
+            : `${pcts.blankMidtermPercent.toFixed(1)}%`,
+      }),
+      el('span', { text: 'Duplicates removed' }),
+      cssBar(pcts.duplicatePercent),
+      el('span', {
+        class: 'bar-value',
+        text: `${pcts.duplicatePercent.toFixed(1)}% (${dataset.duplicatesRemoved.toLocaleString('en-US')} of ${(pcts.total + dataset.duplicatesRemoved).toLocaleString('en-US')})`,
+      }),
+    ]),
+  );
+}
+
+function inputAverages({ profile, labels, features }) {
+  if (!profile?.featuresByLevel) return null;
+  const cols =
+    features ??
+    Object.keys(profile.featuresByLevel[labels[0]] ?? {}).map((name) => ({
+      name,
+      label: name,
+      unit: '',
+    }));
+  const formatAvg = (stat, unit) =>
+    !stat || stat.avg === null ? '—' : `${stat.avg.toFixed(2)}${unit}`;
+
+  return block(
+    'Input averages by risk level',
+    el('p', {
+      class: 'note',
+      text: 'Mean of each raw input within each risk level (blank midterms omitted).',
+    }),
+    table(
+      ['Input', ...labels],
+      cols.map((f) =>
+        row(
+          f.label,
+          ...labels.map((level) => formatAvg(profile.featuresByLevel[level]?.[f.name], f.unit)),
+        ),
+      ),
+    ),
+  );
+}
+
+function scores({ test, targets, baseline }, check) {
   const met = (t) => (t.met ? 'Met' : 'Not met');
+  const atRiskMatches = check.perClass['At-Risk']?.matches.recall ?? true;
   return block(
     'Test results',
     table(
@@ -101,32 +205,39 @@ function scores({ test, targets, baseline }) {
       [
         row(
           'Macro F1',
-          score(test.macroF1),
+          checkedScore(score(test.macroF1), check.macroF1Matches),
           targets.macroF1.target.toFixed(2),
           met(targets.macroF1),
           score(baseline.macroF1),
         ),
         row(
           'At-Risk students caught (recall)',
-          pct1(targets.atRiskRecall.value),
+          checkedScore(pct1(targets.atRiskRecall.value), atRiskMatches),
           percent(targets.atRiskRecall.target),
           met(targets.atRiskRecall),
           pct1(baseline.atRiskRecall),
         ),
-        row('Accuracy', pct1(test.accuracy), 'None', '', pct1(baseline.accuracy)),
+        row(
+          'Accuracy',
+          checkedScore(pct1(test.accuracy), check.accuracyMatches),
+          'None',
+          '',
+          pct1(baseline.accuracy),
+        ),
       ],
     ),
     el('p', { class: 'note', text: 'The baseline is a Logistic Regression on the same test set.' }),
   );
 }
 
-function comparison({ comparison: rows }) {
+function comparison({ comparison: rows, dataset }) {
   if (!rows?.length) return null;
+  const testShare = percent(dataset.testRows / dataset.rows);
   return block(
     'Algorithm comparison',
     el('p', {
       class: 'note',
-      text: 'Random Forest, Decision Tree and Logistic Regression on the same cross-validation folds and 20% test set.',
+      text: `Random Forest, Decision Tree and Logistic Regression on the same cross-validation folds and ${testShare} test set.`,
     }),
     table(
       ['Algorithm', 'CV macro F1', 'Test macro F1', 'Accuracy', 'At-Risk recall'],
@@ -143,21 +254,35 @@ function comparison({ comparison: rows }) {
   );
 }
 
-function perLevel({ test, labels }) {
+function perLevel({ test, labels }, check) {
   return block(
     'Results by risk level',
     table(
       ['Level', 'Precision', 'Recall', 'F1', 'Test records'],
       labels.map((level) => {
         const c = test.perClass[level];
+        const m = check.perClass[level].matches;
         return row(
           riskBadge(level),
-          score(c.precision),
-          score(c.recall),
-          score(c.f1),
+          checkedScore(score(c.precision), m.precision),
+          checkedScore(score(c.recall), m.recall),
+          checkedScore(score(c.f1), m.f1),
           String(c.support),
         );
       }),
+    ),
+    el(
+      'p',
+      { class: 'note' },
+      check.allMatch
+        ? [
+            checkMark(true),
+            ' Self-check passed: accuracy, macro F1, precision, recall and F1 recomputed from the confusion matrix match the stored scores.',
+          ]
+        : [
+            checkMark(false),
+            ' Self-check warning: one or more recomputed scores differ from the stored values.',
+          ],
     ),
   );
 }
@@ -223,14 +348,17 @@ try {
   showSubject(report.subject, {
     none: 'Subject: none. This model was trained before a subject was chosen.',
   });
+  const check = verifyMetrics(report.confusionMatrix, report.labels, report.test);
   box.replaceChildren(
     ...[
       banner(report),
       subjectBlock(report),
       data(report),
-      scores(report),
+      datasetProfile(report),
+      inputAverages(report),
+      scores(report, check),
       comparison(report),
-      perLevel(report),
+      perLevel(report, check),
       confusion(report),
       importance(report),
       limits(),

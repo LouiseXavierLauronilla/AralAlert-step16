@@ -36,6 +36,10 @@ export function createModelReportRouter({ pool }) {
         duplicatesRemoved: dataset.duplicatesRemoved,
       },
       labels: model.labels,
+      features: FEATURES.map(({ name, label, unit }) => ({ name, label, unit })),
+      // Dataset profile (level counts, blanks, duplicates, per-level input stats, grading weights).
+      // Older model bundles (before Step 11) have none.
+      profile: model.profile ?? null,
       test: metrics.test,
       baseline: {
         algorithm: metrics.baseline.algorithm,
