@@ -1,13 +1,16 @@
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPasswordService } from '../../src/auth/passwords.js';
 import { RISK_LEVELS } from '../../src/ml/config.js';
 import { loadModel } from '../../src/ml/predictor.js';
+import { ROOT_DIR } from '../../src/paths.js';
 import { seed } from '../../src/seed.js';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 
 const passwords = createPasswordService({ cost: 4 });
 const ADMIN_PASSWORD = 'admin starting password';
 const DEMO_PASSWORD = 'demo starting password';
+const MODEL_V1 = path.join(ROOT_DIR, 'models', 'model-v1.json');
 const options = {
   adminEmail: 'Admin@AralAlert.test',
   adminPassword: ADMIN_PASSWORD,
@@ -248,37 +251,69 @@ describe.skipIf(!hasTestDb)('seed', () => {
     });
   });
 
-  describe('model version 1', () => {
-    it('is stored whole, active, with its report numbers, and loads again', async () => {
-      await seed(pool, options);
+  describe('the model', () => {
+    const activeVersions = async () =>
+      (await pool.query('SELECT version FROM model_versions WHERE is_active')).rows;
+
+    it('is version 2, stored whole, active, with its report numbers, and loads again', async () => {
+      const summary = await seed(pool, options);
+      expect(summary).toMatchObject({ model: 'created', modelVersion: 2, modelSwitchedFrom: null });
       const { rows } = await pool.query('SELECT * FROM model_versions');
       expect(rows).toHaveLength(1);
       const row = rows[0];
       expect(row).toMatchObject({
-        version: 1,
+        version: 2,
         algorithm: 'RandomForest',
         is_active: true,
-        dataset_name: 'synthetic-v1.csv',
+        dataset_name: 'synthetic-cc316-v2.csv',
         n_rows: 2000,
       });
       expect(row.dataset_checksum).toMatch(/^[0-9a-f]{64}$/);
       expect(row.metrics.test.macroF1).toBeGreaterThan(0.7);
       expect(row.confusion_matrix).toHaveLength(4);
       expect(row.feature_importance).toHaveLength(8);
-      expect(row.params).toMatchObject({ nEstimators: expect.any(Number) });
+      expect(row.params).toMatchObject({ nEstimators: 50 });
       expect(row.preprocess_json).toHaveProperty('medians');
-      expect(loadModel(row.model_json).version).toBe(1);
+      const model = loadModel(row.model_json);
+      expect(model.version).toBe(2);
+      expect(row.model_json.subject.code).toBe('CC 316');
     });
 
-    it('does not become active when another version already is', async () => {
+    it('does not become active when a newer version already is', async () => {
       await pool.query(
         `INSERT INTO model_versions (version, algorithm, params, metrics, feature_importance, confusion_matrix,
            model_json, preprocess_json, is_active)
          VALUES (7, 'RandomForest', '{}', '{}', '[]', '[]', '{}', '{}', true)`,
       );
+      const summary = await seed(pool, options);
+      expect(await activeVersions()).toEqual([{ version: 7 }]);
+      expect(summary.modelSwitchedFrom).toBeNull();
+    });
+
+    it('takes over from an older active model, so a database seeded with v1 ends up on v2', async () => {
+      await seed(pool, { ...options, modelPath: MODEL_V1 });
+      expect(await activeVersions()).toEqual([{ version: 1 }]);
+
+      const summary = await seed(pool, options);
+      expect(await activeVersions()).toEqual([{ version: 2 }]);
+      expect(summary).toMatchObject({ model: 'created', modelVersion: 2, modelSwitchedFrom: 1 });
+      // v1 stays stored, because earlier predictions point at it.
+      expect(await count('model_versions')).toBe(2);
+    });
+
+    it('does not switch again the next time', async () => {
+      await seed(pool, { ...options, modelPath: MODEL_V1 });
       await seed(pool, options);
-      const { rows } = await pool.query('SELECT version FROM model_versions WHERE is_active');
-      expect(rows).toEqual([{ version: 7 }]);
+      const again = await seed(pool, options);
+      expect(again).toMatchObject({ model: 'exists', modelSwitchedFrom: null });
+      expect(await activeVersions()).toEqual([{ version: 2 }]);
+    });
+
+    it('never goes back to an older model', async () => {
+      await seed(pool, options);
+      const summary = await seed(pool, { ...options, modelPath: MODEL_V1 });
+      expect(await activeVersions()).toEqual([{ version: 2 }]);
+      expect(summary.modelSwitchedFrom).toBeNull();
     });
   });
 

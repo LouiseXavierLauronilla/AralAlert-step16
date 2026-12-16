@@ -2,11 +2,16 @@
 //   - the admin account (password from ADMIN_INITIAL_PASSWORD, changed at first sign-in)
 //   - demo advisers and a demo student (password from DEMO_PASSWORD)
 //   - the current term, three sections, and 80 made-up students with this term's records
-//   - model version 1, stored whole in the database and marked active
+//   - the default model (see src/paths.js), stored whole in the database and marked active
 //
 // Safe to run again: anything that already exists is left alone. In particular
 // an admin password that was changed is never reset. All the students are made
 // up (no real grades; RA 10173), and the same ones come out every time.
+//
+// The one thing a re-run does change is the model: if the database was seeded when an older
+// model was the default, the newer model becomes the active one and the demo students are
+// scored with it too. The older model and its predictions stay as history, and the seed never
+// goes back to an older model or replaces a newer one.
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,7 +24,7 @@ import { loadModel } from './ml/predictor.js';
 import { storeModel } from './services/models.js';
 import { storePredictions } from './services/predictions.js';
 import { scoreRecord } from './services/scoring.js';
-import { ROOT_DIR } from './paths.js';
+import { DEFAULT_MODEL_FILE, ROOT_DIR } from './paths.js';
 
 export const DEFAULT_ADMIN_EMAIL = 'admin@aralalert.test';
 export const DEFAULT_DEMO_PASSWORD = 'AralAlert-Demo-2026';
@@ -173,6 +178,18 @@ function requirePassword(name, value, email) {
   }
 }
 
+// Makes the stored model the active one when the active model is an older version, and returns
+// the version it replaced (null if nothing changed). It never replaces a newer or equal version.
+async function activateIfNewer(db, id, version) {
+  const { rows } = await db.query('SELECT id, version FROM model_versions WHERE is_active');
+  const active = rows[0];
+  if (!active || active.id === id || active.version >= version) return null;
+  // Two steps: only one model can be active at a time.
+  await db.query('UPDATE model_versions SET is_active = false WHERE id = $1', [active.id]);
+  await db.query('UPDATE model_versions SET is_active = true WHERE id = $1', [id]);
+  return active.version;
+}
+
 export async function seed(
   pool,
   {
@@ -182,7 +199,7 @@ export async function seed(
     includeDemo = true,
     resetDemoPasswords = false,
     bcryptCost = 12,
-    modelPath = path.join(ROOT_DIR, 'models', 'model-v1.json'),
+    modelPath = path.join(ROOT_DIR, DEFAULT_MODEL_FILE),
   } = {},
 ) {
   if (resetDemoPasswords && !includeDemo) {
@@ -203,11 +220,14 @@ export async function seed(
       students: 0,
       predictions: 0,
       model: 'exists',
+      modelVersion: bundle.version,
+      modelSwitchedFrom: null, // the version that was active until this run, if this run replaced it
     };
 
-    // ---- model version 1 (stored first: the demo students are scored with it)
+    // ---- the model (stored first: the demo students are scored with it)
     const stored = await storeModel(db, bundle);
     if (stored.created) summary.model = 'created';
+    summary.modelSwitchedFrom = await activateIfNewer(db, stored.id, bundle.version);
 
     // ---- accounts
     const adminExists =
@@ -331,14 +351,23 @@ export async function seed(
       );
 
       // Every demo record gets a scored prediction, so the worklist has something to show.
+      // When the model is the active one, a record also needs a prediction from it, so a database
+      // seeded under an older model shows the new model's results. A model that is not active
+      // only scores records that have no prediction at all.
       const model = loadModel(bundle);
+      const isActive = (
+        await db.query('SELECT is_active FROM model_versions WHERE id = $1', [stored.id])
+      ).rows[0].is_active;
       const unscored = await db.query(
         `SELECT r.id AS record_id, r.student_id, ${FEATURE_NAMES.map((n) => `r.${n}`).join(', ')}
          FROM student_records r
          WHERE r.term_id = $1 AND r.student_id = ANY($2::int[])
-           AND NOT EXISTS (SELECT 1 FROM predictions p WHERE p.record_id = r.id)
+           AND NOT EXISTS (
+             SELECT 1 FROM predictions p
+             WHERE p.record_id = r.id AND ($3::int IS NULL OR p.model_version_id = $3)
+           )
          ORDER BY r.id`,
-        [termId, [...idByNo.values()]],
+        [termId, [...idByNo.values()], isActive ? stored.id : null],
       );
       summary.predictions = await storePredictions(
         db,

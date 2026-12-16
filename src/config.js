@@ -1,5 +1,7 @@
 // Reads settings from environment variables. Secrets never live in the code.
 
+import { DEFAULT_MODEL_FILE } from './paths.js';
+
 const REQUIRED_IN_PRODUCTION = ['DATABASE_URL', 'SESSION_SECRET'];
 
 const DEFAULT_BCRYPT_COST = 12;
@@ -49,6 +51,6 @@ export function loadConfig(env = process.env) {
     sessionSecret: env.SESSION_SECRET,
     bcryptCost: readBcryptCost(env.BCRYPT_COST, isProduction),
     trustProxy: readTrustProxy(env.TRUST_PROXY),
-    modelPath: env.MODEL_PATH || 'models/model-v1.json',
+    modelPath: env.MODEL_PATH || DEFAULT_MODEL_FILE,
   };
 }

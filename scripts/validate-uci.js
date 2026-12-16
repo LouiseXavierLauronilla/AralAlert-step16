@@ -15,7 +15,7 @@
 //   quiz_avg, activity_avg, prev_gwa, participation <- not in UCI; filled with
 //     our training medians, exactly as the model fills any blank.
 //
-// Usage: npm run validate-uci [-- --data data/uci/student-mat.csv --model models/model-v1.json]
+// Usage: npm run validate-uci [-- --data data/uci/student-mat.csv --model models/model-v2.json]
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +25,7 @@ import { FEATURE_NAMES, RISK_LEVELS, gradeToRisk } from '../src/ml/config.js';
 import { decideClass, voteShares } from '../src/ml/forest.js';
 import { rowsToMatrix, transform } from '../src/ml/preprocessing.js';
 import { evaluate } from '../src/ml/trainer.js';
+import { DEFAULT_MODEL_FILE } from '../src/paths.js';
 
 const STUDY_HOURS = { 1: 1, 2: 3.5, 3: 7.5, 4: 12 };
 
@@ -81,7 +82,7 @@ function main() {
   const { values } = parseArgs({
     options: {
       data: { type: 'string', default: 'data/uci/student-mat.csv' },
-      model: { type: 'string', default: 'models/model-v1.json' },
+      model: { type: 'string', default: DEFAULT_MODEL_FILE },
       out: { type: 'string', default: 'models/uci-crosscheck.txt' },
     },
   });

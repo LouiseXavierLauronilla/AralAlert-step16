@@ -133,7 +133,7 @@ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
     await insertActiveModel(pool);
     const { model } = await overview();
     expect(model).toEqual({
-      version: 1,
+      version: 2,
       algorithm: expect.any(String),
       trainedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       synthetic: true,

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seed } from '../../src/seed.js';
 import {
   TEST_SCHEMA,
   createTestPool,
@@ -60,11 +61,26 @@ describe.skipIf(!hasTestDb)('npm run seed against PostgreSQL', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/admin account:\s+created/);
     expect(result.stdout).toMatch(/students:\s+80 created/);
-    expect(result.stdout).toMatch(/model:\s+version 1 created/);
+    expect(result.stdout).toMatch(/model:\s+version 2 created/);
     expect(result.stdout).toContain('admin@aralalert.test');
     expect(result.stdout + result.stderr).not.toContain(ADMIN_PASSWORD);
     expect(result.stdout + result.stderr).not.toContain(DEMO_PASSWORD);
     expect((await pool.query('SELECT count(*) AS n FROM students')).rows[0].n).toBe(80);
+  });
+
+  it('says so when it switches an older active model to the new one', async () => {
+    const v1 = fileURLToPath(new URL('../../models/model-v1.json', import.meta.url));
+    await seed(pool, {
+      adminPassword: ADMIN_PASSWORD,
+      demoPassword: DEMO_PASSWORD,
+      bcryptCost: 4,
+      modelPath: v1,
+    });
+    const result = runSeed(env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/model:\s+version 2 created/);
+    expect(result.stdout).toMatch(/active model:\s+now version 2 \(was version 1\)/);
+    expect(result.stdout).toMatch(/predictions:\s+80 scored/);
   });
 
   it('says there is nothing new the second time', () => {

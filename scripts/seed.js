@@ -1,5 +1,5 @@
 // Fills the database with the admin account, demo accounts, 80 made-up students
-// and model version 1. Safe to run again.
+// and the default model. Safe to run again. If an older model was active, the newer one takes over.
 //   npm run seed                 everything
 //   npm run seed -- --no-demo    only the admin account, the term and the model
 //   npm run seed -- --reset-demo-passwords
@@ -29,8 +29,16 @@ function report(summary, adminEmail) {
     line('sections', `${summary.sections} created`),
     line('students', `${summary.students} created`),
     line('predictions', `${summary.predictions} scored`),
-    line('model', `version 1 ${made(summary.model)}`),
+    line('model', `version ${summary.modelVersion} ${made(summary.model)}`),
   ];
+  if (summary.modelSwitchedFrom !== null) {
+    lines.push(
+      line(
+        'active model',
+        `now version ${summary.modelVersion} (was version ${summary.modelSwitchedFrom})`,
+      ),
+    );
+  }
   if (summary.admin === 'created') {
     lines.push(
       '',

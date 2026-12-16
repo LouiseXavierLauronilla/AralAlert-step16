@@ -40,6 +40,9 @@ describe('demo class files', () => {
   });
 
   it('week 2 shows the list being rebuilt: some students recover, some slip, midterm grades arrive', async () => {
+    // Scored with model v1 on purpose: the demo files were tuned for it. With v2 (the default
+    // model) 2 students recover and 2 slip, fewer than the 3 and 3 asked for below. When the demo
+    // files are retuned for v2 (revision plan, step 10), use DEFAULT_MODEL_FILE from src/paths.js.
     const model = await loadModelFromFile(path.join(ROOT_DIR, 'models', 'model-v1.json'));
     const levels = (name) =>
       parseClassCsv(read(name)).rows.map((r) => scoreRecord(model, r.record).riskLevel);

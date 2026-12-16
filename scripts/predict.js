@@ -1,6 +1,6 @@
 // Try the AI from the command line: give it one student's numbers, get the
 // predicted risk level and a probability for each level. Uses the same
-// predictor the website will call, loaded from models/model-v1.json.
+// predictor the website will call, loaded from the default model (see src/paths.js).
 //
 // Usage:
 //   npm run predict -- --example weak
@@ -14,6 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FEATURE_NAMES, RISK_LEVELS } from '../src/ml/config.js';
 import { loadModelFromFile } from '../src/ml/predictor.js';
+import { DEFAULT_MODEL_FILE } from '../src/paths.js';
 
 export const EXAMPLES = {
   weak: {
@@ -98,7 +99,7 @@ export function formatPrediction(result) {
 async function main() {
   try {
     const record = buildRecord(process.argv.slice(2));
-    const model = await loadModelFromFile(process.env.MODEL_PATH || 'models/model-v1.json');
+    const model = await loadModelFromFile(process.env.MODEL_PATH || DEFAULT_MODEL_FILE);
     console.log('Student record:');
     for (const name of FEATURE_NAMES)
       console.log(`  ${name.padEnd(17)} ${record[name] ?? '(missing)'}`);

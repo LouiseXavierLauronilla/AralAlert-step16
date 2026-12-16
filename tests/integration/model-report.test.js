@@ -26,21 +26,22 @@ describe.skipIf(!hasTestDb)('model report', () => {
     const res = await (await as(role)).get('/api/model/report');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      version: 1,
+      version: 2,
       synthetic: true,
-      dataset: { name: 'synthetic-v1.csv', rows: 2000, trainRows: 1600, testRows: 400 },
+      dataset: { name: 'synthetic-cc316-v2.csv', rows: 2000, trainRows: 1599, testRows: 401 },
       labels: ['Excellent', 'Good', 'Average', 'At-Risk'],
     });
-    expect(res.body.test.macroF1).toBeCloseTo(0.798, 3);
-    expect(res.body.targets.atRiskRecall).toMatchObject({ target: 0.85, met: false });
-    expect(res.body.baseline.macroF1).toBeCloseTo(0.786, 3);
-    expect(res.body.confusionMatrix[3]).toEqual([0, 0, 17, 88]);
+    // The numbers in models/model-v2.report.txt.
+    expect(res.body.test.macroF1).toBeCloseTo(0.87, 3);
+    expect(res.body.targets.atRiskRecall).toMatchObject({ target: 0.85, met: true });
+    expect(res.body.baseline.macroF1).toBeCloseTo(0.852, 3);
+    expect(res.body.confusionMatrix[3]).toEqual([0, 0, 8, 58]);
     expect(res.body.importance[0].label).toBe('Prelim grade');
     expect(res.body.importance).toHaveLength(8);
   });
 
   it('says no subject for a model file that was trained before one was chosen', async () => {
-    await insertActiveModel(pool);
+    await insertActiveModel(pool, { subject: undefined });
     const res = await (await as('admin')).get('/api/model/report');
     expect(res.body.subject).toBeNull();
   });
