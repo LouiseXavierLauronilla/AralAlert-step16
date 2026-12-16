@@ -94,6 +94,16 @@ main {
   color: var(--ink-soft);
 }
 
+/* Which subject the page is about; hidden until the page has filled it in. */
+.page-head .subject-line {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.page-head .subject-line:empty {
+  display: none;
+}
+
 /* Signed-in top bar: wordmark, menu for the role, name and sign out. */
 .site-nav {
   display: flex;

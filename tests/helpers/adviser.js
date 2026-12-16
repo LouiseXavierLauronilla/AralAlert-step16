@@ -57,7 +57,7 @@ export async function insertPrediction(
       JSON.stringify(
         factors.map((f) => (typeof f === 'string' ? { feature: 'attendance_rate', text: f } : f)),
       ),
-      JSON.stringify(actions.map((text) => ({ feature: null, text }))),
+      JSON.stringify(actions.map((a) => (typeof a === 'string' ? { feature: null, text: a } : a))),
       lowConfidence,
       createdAt ?? null,
     ],

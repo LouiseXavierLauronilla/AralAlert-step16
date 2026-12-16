@@ -8,16 +8,24 @@
 //   lowConfidence    true when the midterm grade was blank
 
 import { topReasons } from '../ml/explain.js';
+import { SUBJECT } from '../ml/subject.js';
 import { suggestActions } from './recommendations.js';
 
 export function scoreRecord(model, record) {
   const prediction = model.predict(record);
   const topFactors = topReasons(model.bundle, record, { riskLevel: prediction.riskLevel });
+  // The subject the model was trained for. A model file from before subjects (version 1)
+  // names none, so it gets the system's one subject.
+  const subject = model.bundle.subject ?? SUBJECT;
   return {
     riskLevel: prediction.riskLevel,
     probabilities: prediction.probabilities,
     lowConfidence: prediction.lowConfidence,
     topFactors,
-    recommendations: suggestActions({ riskLevel: prediction.riskLevel, reasons: topFactors }),
+    recommendations: suggestActions({
+      riskLevel: prediction.riskLevel,
+      reasons: topFactors,
+      subject,
+    }),
   };
 }

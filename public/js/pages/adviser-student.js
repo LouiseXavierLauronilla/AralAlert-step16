@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { initLayout } from '../layout.js';
 import { announce, el } from '../ui.js';
 import { day, LEVELS, percent, riskBadge } from './risk.js';
+import { showSubject } from './subject.js';
 
 const box = document.getElementById('student');
 const id = location.pathname.split('/').pop();
@@ -105,6 +106,7 @@ try {
   document.getElementById('student-name').textContent = `${student.firstName} ${student.lastName}`;
   document.getElementById('student-meta').textContent =
     `${student.studentNo} · ${student.sectionCode}`;
+  showSubject(data.subject);
 
   const parts = latest
     ? [

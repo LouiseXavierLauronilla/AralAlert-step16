@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { initLayout } from '../layout.js';
 import { announce, el } from '../ui.js';
 import { LEVELS, percent, riskBadge } from './risk.js';
+import { showSubject } from './subject.js';
 
 const list = document.getElementById('worklist');
 const counts = document.getElementById('counts');
@@ -87,7 +88,9 @@ filter.addEventListener('change', render);
 
 await initLayout();
 try {
-  ({ students } = await api.get('/api/adviser/worklist'));
+  const data = await api.get('/api/adviser/worklist');
+  students = data.students;
+  showSubject(data.subject);
   const codes = [...new Set(students.map((s) => s.sectionCode))].sort();
   filter.append(...codes.map((code) => el('option', { value: code, text: code })));
   render();

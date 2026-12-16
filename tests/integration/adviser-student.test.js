@@ -28,6 +28,27 @@ describe.skipIf(!hasTestDb)('adviser: one student', () => {
     sectionId = await insertSection(pool, { code: 'BSIT-3A', adviserId: adviser.id, termId });
   });
 
+  it('names the subject, and words a saved action again with it', async () => {
+    const one = await insertStudent(pool, { sectionId, termId });
+    await insertPrediction(pool, one, {
+      riskLevel: 'Average',
+      actions: [
+        { feature: 'attendance_rate', text: 'Old words.', interventionType: 'attendance check' },
+        'Second action.',
+      ],
+    });
+
+    const res = await open(one.id);
+    expect(res.body.subject).toEqual({
+      code: 'CC 316',
+      name: 'Applications Development and Emerging Technologies',
+    });
+    expect(res.body.latest.recommendations.map((a) => a.text)).toEqual([
+      'Talk to the student about absences and what keeps them from CC 316 class.',
+      'Second action.',
+    ]);
+  });
+
   it('returns the newest result, its inputs and the earlier weeks', async () => {
     const one = await insertStudent(pool, { sectionId, termId, lastName: 'Cruz' });
     await insertPrediction(pool, one, {

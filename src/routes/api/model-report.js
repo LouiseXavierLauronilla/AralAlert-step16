@@ -25,6 +25,9 @@ export function createModelReportRouter({ pool }) {
       algorithm,
       trainedAt: model.trainedAt,
       synthetic: dataset.name.startsWith('synthetic'),
+      // The subject this model was trained for, with its grading rules. A model file from
+      // before subjects were chosen (version 1) has none.
+      subject: model.subject ?? null,
       dataset: {
         name: dataset.name,
         rows: dataset.trainRows + dataset.testRows,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES, RISK_LEVELS, gradeToRisk } from '../../src/ml/config.js';
+import { FEATURES, RISK_BANDS, RISK_LEVELS, gradeToRisk } from '../../src/ml/config.js';
 
 describe('risk levels', () => {
   it('lists the four levels from best to worst', () => {
@@ -49,5 +49,17 @@ describe('gradeToRisk', () => {
     expect(() => gradeToRisk(0.5)).toThrow(RangeError);
     expect(() => gradeToRisk(5.5)).toThrow(RangeError);
     expect(() => gradeToRisk(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe('RISK_BANDS', () => {
+  it('words each level for students and advisers without saying anyone will fail', () => {
+    expect(RISK_BANDS.map((b) => [b.level, b.meaning, b.range])).toEqual([
+      ['Excellent', 'On track for honors', '1.00–1.50'],
+      ['Good', 'Doing well', '1.75–2.25'],
+      ['Average', 'Passing, but close to the line', '2.50–3.00'],
+      ['At-Risk', 'Needs attention', 'Above 3.00'],
+    ]);
+    for (const band of RISK_BANDS) expect(band.meaning).not.toMatch(/fail/i);
   });
 });

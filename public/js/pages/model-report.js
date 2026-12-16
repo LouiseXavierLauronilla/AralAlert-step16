@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { initLayout } from '../layout.js';
 import { announce, el } from '../ui.js';
 import { percent, riskBadge } from './risk.js';
+import { showSubject } from './subject.js';
 
 const box = document.getElementById('report');
 
@@ -42,10 +43,39 @@ const score = (n) => n.toFixed(3);
 
 function banner(report) {
   if (!report.synthetic) return null;
-  return el('p', {
-    class: 'banner',
-    text: `Prototype. This model was trained on ${report.dataset.rows.toLocaleString('en-US')} computer-generated student records. Its scores show how well it learned those records, not how well it predicts real CTU students.`,
-  });
+  const rows = report.dataset.rows.toLocaleString('en-US');
+  const { subject } = report;
+  const text = subject
+    ? `Prototype for ${subject.code} ${subject.name}. This model was trained on ${rows} computer-generated records of students taking ${subject.code}. Its scores show how well it learned those records, not how well it predicts real CTU students.`
+    : `Prototype. This model was trained on ${rows} computer-generated student records. Its scores show how well it learned those records, not how well it predicts real CTU students.`;
+  return el('p', { class: 'banner', text });
+}
+
+// The subject the model was trained for, and the grading the made-up students follow.
+function subjectBlock({ subject }) {
+  if (!subject) {
+    return block(
+      'Subject',
+      el('p', {
+        text: 'None. This model was trained before a subject was chosen, so its scores are not about one subject.',
+      }),
+    );
+  }
+  const parts = subject.gradingParts
+    .map((p) => `${p.label} ${Math.round(p.weight * 100)}%`)
+    .join(', ');
+  return block(
+    'Subject',
+    el('p', { text: `${subject.code} ${subject.name} (${subject.type} subject)` }),
+    el('p', { class: 'note', text: subject.status }),
+    el('p', { text: `The made-up students' final grades follow this grading: ${parts}.` }),
+    el('p', { class: 'note', text: 'Assumptions:' }),
+    el(
+      'ul',
+      { class: 'plain-list' },
+      subject.assumptions.map((text) => el('li', { text })),
+    ),
+  );
 }
 
 function data({ dataset, version, algorithm, trainedAt }) {
@@ -172,9 +202,13 @@ const limits = () =>
 await initLayout();
 try {
   const report = await api.get('/api/model/report');
+  showSubject(report.subject, {
+    none: 'Subject: none. This model was trained before a subject was chosen.',
+  });
   box.replaceChildren(
     ...[
       banner(report),
+      subjectBlock(report),
       data(report),
       scores(report),
       perLevel(report),

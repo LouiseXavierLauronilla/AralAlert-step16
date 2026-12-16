@@ -51,6 +51,31 @@ describe.skipIf(!hasTestDb)('adviser: weekly worklist', () => {
     expect(list[4]).toMatchObject({ riskLevel: null, topReason: null, action: null });
   });
 
+  it('names the subject, and words a saved action again with it', async () => {
+    await insertPrediction(pool, await student('Cruz'), {
+      riskLevel: 'Average',
+      actions: [
+        { feature: 'prelim_grade', text: 'Old words.', interventionType: 'tutoring' },
+        'Second action.',
+      ],
+    });
+
+    const { body } = await client.get('/api/adviser/worklist');
+    expect(body.subject).toEqual({
+      code: 'CC 316',
+      name: 'Applications Development and Emerging Technologies',
+    });
+    expect(body.students[0].action).toBe(
+      'Offer a catch-up session on the CC 316 lessons covered in the prelim exam.',
+    );
+  });
+
+  it('names the subject even when the adviser has no students yet', async () => {
+    const { body } = await client.get('/api/adviser/worklist');
+    expect(body.students).toEqual([]);
+    expect(body.subject.code).toBe('CC 316');
+  });
+
   it('puts the higher At-Risk share first inside one level', async () => {
     await insertPrediction(pool, await student('Lower'), { riskLevel: 'At-Risk', atRisk: 0.55 });
     await insertPrediction(pool, await student('Higher'), { riskLevel: 'At-Risk', atRisk: 0.91 });

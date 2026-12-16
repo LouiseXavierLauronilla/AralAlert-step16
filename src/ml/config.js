@@ -19,7 +19,7 @@ export const RISK_BANDS = [
     level: 'At-Risk',
     maxGrade: 5.0,
     range: 'Above 3.00',
-    meaning: 'Likely to fail; needs help now',
+    meaning: 'Needs attention',
   },
 ];
 

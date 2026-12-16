@@ -7,7 +7,8 @@ import { storeModel } from '../../src/services/models.js';
 
 let bundle;
 
-export async function insertActiveModel(pool) {
+// overrides: fields to change in the stored copy, such as { subject } to test a model that names one.
+export async function insertActiveModel(pool, overrides = {}) {
   bundle ??= JSON.parse(await readFile(path.join(ROOT_DIR, 'models', 'model-v1.json'), 'utf8'));
-  return storeModel(pool, bundle);
+  return storeModel(pool, { ...bundle, ...overrides });
 }

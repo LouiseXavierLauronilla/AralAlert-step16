@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 import { insertActiveModel } from '../helpers/model.js';
+import { SUBJECT_PROFILE } from '../../src/ml/subject.js';
 import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
 
 describe.skipIf(!hasTestDb)('model report', () => {
@@ -36,6 +37,29 @@ describe.skipIf(!hasTestDb)('model report', () => {
     expect(res.body.confusionMatrix[3]).toEqual([0, 0, 17, 88]);
     expect(res.body.importance[0].label).toBe('Prelim grade');
     expect(res.body.importance).toHaveLength(8);
+  });
+
+  it('says no subject for a model file that was trained before one was chosen', async () => {
+    await insertActiveModel(pool);
+    const res = await (await as('admin')).get('/api/model/report');
+    expect(res.body.subject).toBeNull();
+  });
+
+  it('names the subject the active model was trained for, with its grading rules', async () => {
+    await insertActiveModel(pool, { subject: SUBJECT_PROFILE });
+    const res = await (await as('adviser')).get('/api/model/report');
+    expect(res.body.subject).toMatchObject({
+      code: 'CC 316',
+      name: 'Applications Development and Emerging Technologies',
+      status: expect.stringMatching(/to be confirmed/i),
+    });
+    expect(res.body.subject.gradingParts.map((p) => p.label)).toEqual([
+      'Quizzes',
+      'Graded oral recitation',
+      'Projects, assignments, final reports',
+      'Term examination',
+    ]);
+    expect(res.body.subject.assumptions.length).toBeGreaterThan(0);
   });
 
   it('answers 401 to a visitor and 403 to a student', async () => {

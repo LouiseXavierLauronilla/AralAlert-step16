@@ -3,6 +3,8 @@
 
 import { Router } from 'express';
 import { FEATURES } from '../../../ml/config.js';
+import { SUBJECT } from '../../../ml/subject.js';
+import { actionText } from '../../../services/recommendations.js';
 import { findOwnStudent } from './own-student.js';
 import { reasonText } from '../../../ml/explain.js';
 
@@ -34,6 +36,7 @@ export function createStudentsRouter({ pool }) {
     const [newest, ...earlier] = rows;
 
     res.json({
+      subject: { code: SUBJECT.code, name: SUBJECT.name },
       student,
       inputs,
       latest: newest
@@ -41,7 +44,7 @@ export function createStudentsRouter({ pool }) {
             riskLevel: newest.risk_level,
             probabilities: newest.probabilities,
             topFactors: newest.top_factors.map((r) => ({ ...r, text: reasonText(r) })),
-            recommendations: newest.recommendations,
+            recommendations: newest.recommendations.map((r) => ({ ...r, text: actionText(r) })),
             lowConfidence: newest.low_confidence,
             scoredAt: newest.created_at,
           }
