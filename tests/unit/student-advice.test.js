@@ -241,8 +241,22 @@ describe('studentStatus', () => {
     ]);
     expect(payload.note).toBe(PROTOTYPE_NOTE);
     expect(payload.midtermNote).toBeNull();
+    expect(payload.term).toBeNull();
+    expect(payload.scoredAt).toBeNull();
     expect(payload).not.toHaveProperty('probabilities');
     expect(JSON.stringify(payload)).not.toMatch(/40%|90%|typical Good student|likely to fail/i);
+  });
+
+  it('passes through the term and the scored date for the student page heading', () => {
+    const payload = studentStatus({
+      riskLevel: 'Good',
+      topFactors: [],
+      record: {},
+      term: { schoolYear: '2026-2027', semester: '1st' },
+      scoredAt: '2026-12-16T04:00:00.000Z',
+    });
+    expect(payload.term).toEqual({ schoolYear: '2026-2027', semester: '1st' });
+    expect(payload.scoredAt).toBe('2026-12-16T04:00:00.000Z');
   });
 
   it('adds the midterm note when that grade is not in yet', () => {

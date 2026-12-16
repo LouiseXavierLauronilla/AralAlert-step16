@@ -131,13 +131,22 @@ export function studentNumbers(record) {
 // The JSON for GET /api/student/status: only the fields the student page may show.
 // Extra keys on a saved reason (value, vote share, adviser wording) are dropped
 // by studentReasons, so they cannot reach the student.
-export function studentStatus({ riskLevel, topFactors, record, subject = SUBJECT }) {
+export function studentStatus({
+  riskLevel,
+  topFactors,
+  record,
+  subject = SUBJECT,
+  term = null,
+  scoredAt = null,
+}) {
   const reasons = studentReasons(topFactors, { subject });
   const numbers = studentNumbers(record);
   const midterm = numbers.find((n) => n.feature === 'midterm_grade');
   const midtermBlank = !midterm || midterm.value === null;
   return {
     subject: { code: subject.code, name: subject.name },
+    term: term ? { schoolYear: term.schoolYear, semester: term.semester } : null,
+    scoredAt: scoredAt ?? null,
     level: studentLevel(riskLevel),
     reasons,
     actions: studentActions({ riskLevel, reasons, subject }),

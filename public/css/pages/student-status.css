@@ -1,0 +1,141 @@
+/* The student's own status: standing on the grade scale, reasons, actions and numbers. */
+
+.standing-label {
+  margin-top: var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.standing--excellent {
+  color: var(--risk-excellent);
+}
+
+.standing--good {
+  color: var(--risk-good);
+}
+
+.standing--average {
+  color: var(--risk-average);
+}
+
+.standing--at-risk {
+  color: var(--risk-at-risk);
+}
+
+/* The same four bands as the landing page, with this student's range marked. */
+.standing-scale {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.standing-band {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--band-color);
+  background: var(--paper-ruled);
+  color: var(--ink-soft);
+}
+
+.standing-band--excellent {
+  --band-color: var(--risk-excellent);
+}
+
+.standing-band--good {
+  --band-color: var(--risk-good);
+}
+
+.standing-band--average {
+  --band-color: var(--risk-average);
+}
+
+.standing-band--at-risk {
+  --band-color: var(--risk-at-risk);
+}
+
+.standing-band--you {
+  background: var(--paper);
+  color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.standing-band-range {
+  font-weight: 700;
+}
+
+.standing-band-label {
+  font-size: var(--text-sm);
+}
+
+.plain-list {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2em;
+}
+
+.plain-list li + li {
+  margin-top: var(--space-2);
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.numbers dt {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.numbers dd {
+  font-weight: 700;
+}
+
+.prototype-note,
+.empty {
+  max-width: var(--measure);
+}
+
+.prototype-note {
+  margin-top: var(--space-6);
+}
+
+.page-head #term-line:empty {
+  display: none;
+}
+
+@media (width >= 48rem) {
+  .standing-scale {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-3);
+  }
+
+  .standing-band {
+    align-content: start;
+    padding: var(--space-3) var(--space-3) var(--space-4);
+    border-top: 8px solid var(--band-color);
+    border-left: 0;
+  }
+
+  .standing-band--at-risk {
+    margin-left: var(--space-4);
+  }
+
+  .status-advice {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 0 var(--space-6);
+    align-items: start;
+  }
+
+  .numbers {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+}

@@ -85,6 +85,8 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
         code: 'CC 316',
         name: 'Applications Development and Emerging Technologies',
       });
+      expect(res.body.term).toEqual({ schoolYear: '2026-2027', semester: '1st' });
+      expect(res.body.scoredAt).toEqual(expect.any(String));
       expect(res.body.note).toBe(PROTOTYPE_NOTE);
     },
   );

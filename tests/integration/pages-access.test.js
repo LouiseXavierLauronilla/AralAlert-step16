@@ -105,6 +105,18 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       expect(res.headers.location).toBe(home);
     });
 
+    it('gives a student the My status page, not the old placeholder', async () => {
+      const client = await loggedInClient(app, await insertUser(pool, { role: 'student' }));
+      const res = await client.get('/student/status');
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('/js/pages/student-status.js');
+      expect(res.text).toContain('/css/pages/student-status.css');
+      expect(res.text).toContain('id="status-page"');
+      expect(res.text).toContain('id="subject-line"');
+      expect(res.text).toContain('id="term-line"');
+      expect(res.text).not.toContain('Student results are not part of this version yet');
+    });
+
     it('may open the change-password page', async () => {
       const client = await loggedInClient(app, await insertUser(pool, { role: 'student' }));
       expect((await client.get('/change-password')).status).toBe(200);
