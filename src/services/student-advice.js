@@ -15,7 +15,7 @@
 //
 // Sentences name the subject by its code, such as "CC 316".
 
-import { RISK_BANDS } from '../ml/config.js';
+import { FEATURES, RISK_BANDS } from '../ml/config.js';
 import { SUBJECT } from '../ml/subject.js';
 
 const MAX_REASONS = 3;
@@ -97,4 +97,52 @@ export function studentActions({ riskLevel, reasons, subject = SUBJECT }) {
   return items.length > 0
     ? items.slice(0, MAX_ACTIONS)
     : [{ feature: null, text: nothingStandsOut(subject) }];
+}
+
+// The five scores a student may see on "My status". Study hours, previous GWA and
+// the participation rating stay off this list: they are not "your numbers" on that
+// page, and they must not leak through the student API.
+export const STUDENT_NUMBER_FEATURES = [
+  'attendance_rate',
+  'prelim_grade',
+  'midterm_grade',
+  'quiz_avg',
+  'activity_avg',
+];
+
+export const PROTOTYPE_NOTE = 'This is a prototype estimate, not your grade. Talk to your adviser.';
+export const MIDTERM_NOTE = 'Your midterm grade is not in yet, so this estimate is less certain.';
+export const UNLINKED_MESSAGE =
+  'Your account is not linked to a student record yet. Ask your adviser or admin.';
+export const NO_PREDICTION_MESSAGE = 'Your adviser has not saved your grades yet.';
+
+export function studentNumbers(record) {
+  return FEATURES.filter((f) => STUDENT_NUMBER_FEATURES.includes(f.name)).map((f) => {
+    const raw = record?.[f.name];
+    return {
+      feature: f.name,
+      label: f.label,
+      value: raw === undefined || raw === null ? null : Number(raw),
+      unit: f.unit,
+    };
+  });
+}
+
+// The JSON for GET /api/student/status: only the fields the student page may show.
+// Extra keys on a saved reason (value, vote share, adviser wording) are dropped
+// by studentReasons, so they cannot reach the student.
+export function studentStatus({ riskLevel, topFactors, record, subject = SUBJECT }) {
+  const reasons = studentReasons(topFactors, { subject });
+  const numbers = studentNumbers(record);
+  const midterm = numbers.find((n) => n.feature === 'midterm_grade');
+  const midtermBlank = !midterm || midterm.value === null;
+  return {
+    subject: { code: subject.code, name: subject.name },
+    level: studentLevel(riskLevel),
+    reasons,
+    actions: studentActions({ riskLevel, reasons, subject }),
+    numbers,
+    note: PROTOTYPE_NOTE,
+    midtermNote: midtermBlank ? MIDTERM_NOTE : null,
+  };
 }

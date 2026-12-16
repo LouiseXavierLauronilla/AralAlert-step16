@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE_NAMES } from '../../src/ml/config.js';
 import { suggestActions } from '../../src/services/recommendations.js';
-import { studentActions, studentLevel, studentReasons } from '../../src/services/student-advice.js';
+import {
+  MIDTERM_NOTE,
+  PROTOTYPE_NOTE,
+  studentActions,
+  studentLevel,
+  studentNumbers,
+  studentReasons,
+  studentStatus,
+} from '../../src/services/student-advice.js';
 
 const OTHER = { code: 'XX 101', name: 'Another Subject' };
 const worse = (feature) => ({ feature, direction: 'worse' });
@@ -171,5 +179,84 @@ describe('studentActions', () => {
         for (const i of items) expect(i.text).not.toMatch(/fail|%|vote/i);
       }
     }
+  });
+});
+
+describe('studentNumbers', () => {
+  it('shows attendance, prelim, midterm, quiz and activity, and nothing else', () => {
+    expect(
+      studentNumbers({
+        attendance_rate: '62.5',
+        study_hours_week: 4,
+        prelim_grade: 3.25,
+        midterm_grade: null,
+        quiz_avg: 61,
+        activity_avg: 70,
+        prev_gwa: 3,
+        participation: 4,
+      }),
+    ).toEqual([
+      { feature: 'attendance_rate', label: 'Attendance', value: 62.5, unit: '%' },
+      { feature: 'prelim_grade', label: 'Prelim grade', value: 3.25, unit: '' },
+      { feature: 'midterm_grade', label: 'Midterm grade', value: null, unit: '' },
+      { feature: 'quiz_avg', label: 'Quiz average', value: 61, unit: '%' },
+      { feature: 'activity_avg', label: 'Activity average', value: 70, unit: '%' },
+    ]);
+  });
+
+  it('answers null for every number when there is no record', () => {
+    for (const n of studentNumbers(undefined)) expect(n.value).toBeNull();
+  });
+});
+
+describe('studentStatus', () => {
+  it('keeps only the student fields, even when the saved reason has adviser numbers', () => {
+    const payload = studentStatus({
+      riskLevel: 'At-Risk',
+      topFactors: [
+        {
+          feature: 'attendance_rate',
+          direction: 'worse',
+          value: 40,
+          reference: 90,
+          text: 'Attendance is 40%, worse than the 90% of a typical Good student.',
+        },
+      ],
+      record: {
+        attendance_rate: 40,
+        prelim_grade: 4,
+        midterm_grade: 3,
+        quiz_avg: 50,
+        activity_avg: 55,
+      },
+    });
+
+    expect(payload.level).toEqual({ label: 'Needs attention', range: 'Above 3.00' });
+    expect(payload.reasons).toEqual([
+      {
+        feature: 'attendance_rate',
+        direction: 'worse',
+        text: 'Compared with students who are doing well in CC 316, your attendance is lower.',
+      },
+    ]);
+    expect(payload.note).toBe(PROTOTYPE_NOTE);
+    expect(payload.midtermNote).toBeNull();
+    expect(payload).not.toHaveProperty('probabilities');
+    expect(JSON.stringify(payload)).not.toMatch(/40%|90%|typical Good student|likely to fail/i);
+  });
+
+  it('adds the midterm note when that grade is not in yet', () => {
+    const payload = studentStatus({
+      riskLevel: 'Average',
+      topFactors: [],
+      record: {
+        attendance_rate: 80,
+        prelim_grade: 2.5,
+        midterm_grade: null,
+        quiz_avg: 70,
+        activity_avg: 75,
+      },
+    });
+    expect(payload.midtermNote).toBe(MIDTERM_NOTE);
   });
 });

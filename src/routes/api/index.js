@@ -5,6 +5,7 @@ import { createAdminRouter } from './admin/index.js';
 import { createAdviserRouter } from './adviser/index.js';
 import { createAuthRouter } from './auth.js';
 import { createModelReportRouter } from './model-report.js';
+import { createStudentRouter } from './student/index.js';
 
 // modelInfo() returns { version } for the active model, or null if none is loaded.
 export function createApiRouter({ modelInfo, ...auth }) {
@@ -24,6 +25,7 @@ export function createApiRouter({ modelInfo, ...auth }) {
   router.use(createAuthRouter(auth));
   router.use('/admin', createAdminRouter(auth));
   router.use('/adviser', createAdviserRouter(auth));
+  router.use('/student', createStudentRouter(auth));
   router.use(
     '/model',
     requireLogin(auth.users),
