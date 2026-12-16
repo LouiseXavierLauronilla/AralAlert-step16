@@ -205,3 +205,22 @@ dialog .dialog-text + .dialog-text {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* Delete: a quiet red button in the row, and a solid red Confirm in the last dialog. */
+.button--danger {
+  border-color: var(--risk-at-risk);
+  color: var(--risk-at-risk);
+}
+
+.button--danger:hover {
+  border-color: var(--risk-at-risk);
+  background: var(--alert-wash);
+  color: var(--risk-at-risk);
+}
+
+.button--danger-fill,
+.button--danger-fill:hover {
+  border-color: var(--risk-at-risk);
+  background: var(--risk-at-risk);
+  color: #fff;
+}

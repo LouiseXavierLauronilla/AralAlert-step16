@@ -1,7 +1,8 @@
-// Admin > Users: list, search, create, edit, deactivate, reset password.
+// Admin > Users: list, search, create, edit, deactivate, reset password, delete.
 
 import { api } from '../api.js';
 import { initLayout } from '../layout.js';
+import { deletePlan } from './admin-delete.js';
 import { announce, clear, clearFormErrors, el, readForm, showFormErrors, withBusy } from '../ui.js';
 
 const ROLE_LABELS = { admin: 'Admin', adviser: 'Adviser', student: 'Student' };
@@ -90,10 +91,10 @@ function emptyState() {
   );
 }
 
-function actionButton(label, person, onclick) {
+function actionButton(label, person, onclick, extraClass = '') {
   return el('button', {
     type: 'button',
-    class: 'button button--quiet button--small',
+    class: `button button--quiet button--small ${extraClass}`.trim(),
     'aria-label': `${label} ${person}`,
     text: label,
     onclick,
@@ -116,6 +117,7 @@ function userRow(user) {
         toggleActive(user),
       ),
       actionButton('Reset password', user.fullName, () => resetPassword(user)),
+      actionButton('Delete', user.fullName, () => deleteUser(user), 'button--danger'),
     );
   }
 
@@ -316,11 +318,12 @@ userForm.addEventListener('submit', async (event) => {
 // ---- deactivate, reactivate, reset ---------------------------------------
 
 // Resolves true when the admin confirms, false on Cancel or Esc.
-function confirmAction({ title, message, yesLabel }) {
+function confirmAction({ title, message, yesLabel, danger = false }) {
   return new Promise((resolve) => {
     byId('confirm-title').textContent = title;
     byId('confirm-message').textContent = message;
     byId('confirm-yes').textContent = yesLabel;
+    byId('confirm-yes').classList.toggle('button--danger-fill', danger);
     let answer = false;
     confirmDialog.addEventListener('close', () => resolve(answer), { once: true });
     byId('confirm-yes').onclick = () => {
@@ -368,6 +371,25 @@ async function resetPassword(user) {
     await loadUsers();
   } catch (error) {
     announce(error.message, { error: true });
+  }
+}
+
+// ---- delete ----------------------------------------------------------------
+
+// One or two confirmations, as the server will require, then the delete itself.
+async function deleteUser(user) {
+  try {
+    const check = await api.get(`/api/admin/users/${user.id}/delete-check`);
+    const { steps, body } = deletePlan(check, user.fullName);
+    for (const step of steps) {
+      if (!(await confirmAction(step))) return;
+    }
+    await api.delete(`/api/admin/users/${user.id}`, body);
+    announce(`${user.fullName} was deleted.`);
+    await loadUsers();
+  } catch (error) {
+    announce(error.message, { error: true });
+    await loadUsers(); // the list may have changed under the admin
   }
 }
 

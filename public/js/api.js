@@ -82,5 +82,5 @@ export const api = {
   post: (url, body, options) => request('POST', url, body ?? {}, options),
   patch: (url, body, options) => request('PATCH', url, body ?? {}, options),
   put: (url, body, options) => request('PUT', url, body ?? {}, options),
-  delete: (url, options) => request('DELETE', url, undefined, options),
+  delete: (url, body, options) => request('DELETE', url, body ?? {}, options),
 };
