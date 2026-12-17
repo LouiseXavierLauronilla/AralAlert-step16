@@ -163,6 +163,17 @@ Changing an account to **Student** needs a student number. Changing it to anothe
 link. **Deactivating** an account keeps the link, so nobody can make a second account for the same
 student. Every account created or linked is recorded in the audit log with the student number.
 
+### Deleting an account
+
+Use **Delete** only when an account should be gone for good. **Deactivate** keeps all the data and only stops the person from signing in.
+
+- **A student account:** one confirmation. Only the login is deleted. The student stays on the adviser's class list.
+- **An adviser without class records:** one confirmation.
+- **An adviser with class records:** two confirmations. The second shows how many class records and students will go. Their class records, the students on them, and those students' scores and follow-up notes are deleted.
+- You cannot delete your own account or the last active administrator.
+
+**Known gap:** a student who an earlier re-import already removed from a class stays in the database without a class, so deleting the adviser does not delete that student's records.
+
 ## 7. Student
 
 The student account can sign in and see a **My status** page. It is a placeholder in this version:

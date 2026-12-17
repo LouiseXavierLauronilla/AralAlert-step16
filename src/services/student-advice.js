@@ -116,6 +116,8 @@ export const MIDTERM_NOTE = 'Your midterm grade is not in yet, so this estimate 
 export const UNLINKED_MESSAGE =
   'Your account is not linked to a student record yet. Ask your adviser or admin.';
 export const NO_PREDICTION_MESSAGE = 'Your adviser has not saved your grades yet.';
+export const NOT_IN_CLASS_MESSAGE =
+  'You are not in a class right now. If you think this is a mistake, ask your adviser.';
 
 export function studentNumbers(record) {
   return FEATURES.filter((f) => STUDENT_NUMBER_FEATURES.includes(f.name)).map((f) => {

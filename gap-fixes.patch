@@ -1,0 +1,258 @@
+diff --git a/docs/user-guide.md b/docs/user-guide.md
+index b2ee04d..9ad86ab 100644
+--- a/docs/user-guide.md
++++ b/docs/user-guide.md
+@@ -163,6 +163,17 @@ Changing an account to **Student** needs a student number. Changing it to anothe
+ link. **Deactivating** an account keeps the link, so nobody can make a second account for the same
+ student. Every account created or linked is recorded in the audit log with the student number.
+ 
++### Deleting an account
++
++Use **Delete** only when an account should be gone for good. **Deactivate** keeps all the data and only stops the person from signing in.
++
++- **A student account:** one confirmation. Only the login is deleted. The student stays on the adviser's class list.
++- **An adviser without class records:** one confirmation.
++- **An adviser with class records:** two confirmations. The second shows how many class records and students will go. Their class records, the students on them, and those students' scores and follow-up notes are deleted.
++- You cannot delete your own account or the last active administrator.
++
++**Known gap:** a student who an earlier re-import already removed from a class stays in the database without a class, so deleting the adviser does not delete that student's records.
++
+ ## 7. Student
+ 
+ The student account can sign in and see a **My status** page. It is a placeholder in this version:
+diff --git a/public/admin/dashboard.html b/public/admin/dashboard.html
+index de30b2c..b3156f8 100644
+--- a/public/admin/dashboard.html
++++ b/public/admin/dashboard.html
+@@ -28,6 +28,7 @@
+       <div class="page-head">
+         <div>
+           <h1>Dashboard</h1>
++          <p class="subject-line" id="subject-line"></p>
+           <p id="term">Admin</p>
+         </div>
+       </div>
+diff --git a/public/js/pages/admin-dashboard.js b/public/js/pages/admin-dashboard.js
+index 197652f..d6b3997 100644
+--- a/public/js/pages/admin-dashboard.js
++++ b/public/js/pages/admin-dashboard.js
+@@ -4,6 +4,7 @@ import { api } from '../api.js';
+ import { initLayout } from '../layout.js';
+ import { el } from '../ui.js';
+ import { LEVELS, day, riskBadge } from './risk.js';
++import { showSubject } from './subject.js';
+ 
+ const area = document.getElementById('overview');
+ const count = new Intl.NumberFormat('en-PH');
+@@ -141,6 +142,7 @@ function modelCard({ model }) {
+ async function load() {
+   try {
+     const data = await api.get('/api/admin/overview');
++    showSubject(data.subject);
+     if (data.term) {
+       document.getElementById('term').textContent =
+         `${data.term.semester} semester, ${data.term.schoolYear}`;
+diff --git a/src/routes/api/admin/overview.js b/src/routes/api/admin/overview.js
+index 0af79cc..678a186 100644
+--- a/src/routes/api/admin/overview.js
++++ b/src/routes/api/admin/overview.js
+@@ -1,6 +1,7 @@
+ // The admin's dashboard: totals only. No query here selects a student's name or number.
+ 
+ import { Router } from 'express';
++import { SUBJECT } from '../../../ml/subject.js';
+ import { RISK_LEVELS } from '../../../ml/config.js';
+ import { ROLES } from '../../../auth/roles.js';
+ 
+@@ -91,6 +92,7 @@ export function createOverviewRouter({ pool }) {
+     );
+ 
+     res.json({
++      subject: { code: SUBJECT.code, name: SUBJECT.name },
+       accounts: accountTotals(accounts, unlinked[0].unlinked),
+       term: terms[0] ? { schoolYear: terms[0].school_year, semester: terms[0].semester } : null,
+       sections,
+diff --git a/src/routes/api/adviser/followups.js b/src/routes/api/adviser/followups.js
+index f9646d4..0833dae 100644
+--- a/src/routes/api/adviser/followups.js
++++ b/src/routes/api/adviser/followups.js
+@@ -65,11 +65,15 @@ export function createFollowupsRouter({ pool, audit }) {
+       ip: req.ip,
+     });
+ 
++  // A note belongs to the adviser who wrote it. A student can move to another adviser
++  // (removed by one import, imported by another), and the new adviser must not read
++  // or change the first adviser's notes.
+   router.get(path, async (req, res) => {
+     const student = await findOwnStudent(pool, req.params.id, req.user.id);
+     const { rows } = await pool.query(
+-      `${SELECT} WHERE i.student_id = $1 ORDER BY i.created_at DESC, i.id DESC`,
+-      [student.id],
++      `${SELECT} WHERE i.student_id = $1 AND i.adviser_id = $2
++       ORDER BY i.created_at DESC, i.id DESC`,
++      [student.id, req.user.id],
+     );
+     res.json({ followups: rows });
+   });
+@@ -95,8 +99,8 @@ export function createFollowupsRouter({ pool, audit }) {
+     const body = parseBody(statusSchema, req.body);
+     const { rowCount } = await pool.query(
+       `UPDATE interventions SET status = $1, updated_at = now()
+-       WHERE id = $2 AND student_id = $3`,
+-      [body.status, followupId, student.id],
++       WHERE id = $2 AND student_id = $3 AND adviser_id = $4`,
++      [body.status, followupId, student.id, req.user.id],
+     );
+     if (rowCount === 0) throw notFound();
+     const followup = await one(followupId);
+diff --git a/src/routes/api/student/status.js b/src/routes/api/student/status.js
+index 56f190b..ad020ec 100644
+--- a/src/routes/api/student/status.js
++++ b/src/routes/api/student/status.js
+@@ -8,13 +8,14 @@
+ import { Router } from 'express';
+ import { AppError } from '../../../middleware/errors.js';
+ import {
++  NOT_IN_CLASS_MESSAGE,
+   NO_PREDICTION_MESSAGE,
+   UNLINKED_MESSAGE,
+   studentStatus,
+ } from '../../../services/student-advice.js';
+ 
+ const STATUS_SQL = `
+-  SELECT p.risk_level, p.top_factors, p.created_at,
++  SELECT s.section_id, p.risk_level, p.top_factors, p.created_at,
+          r.attendance_rate, r.prelim_grade, r.midterm_grade, r.quiz_avg, r.activity_avg,
+          t.school_year, t.semester
+   FROM students s
+@@ -36,6 +37,8 @@ export function createStudentStatusRouter({ pool }) {
+   router.get('/status', async (req, res) => {
+     const row = (await pool.query(STATUS_SQL, [req.user.id])).rows[0];
+     if (!row) throw new AppError(404, 'NOT_LINKED', UNLINKED_MESSAGE);
++    // Removed from the class by a re-import: do not keep showing the old estimate.
++    if (row.section_id === null) throw new AppError(404, 'NOT_IN_CLASS', NOT_IN_CLASS_MESSAGE);
+     if (!row.risk_level) throw new AppError(404, 'NO_PREDICTION', NO_PREDICTION_MESSAGE);
+ 
+     res.json(
+diff --git a/src/services/student-advice.js b/src/services/student-advice.js
+index f71f3b1..750402a 100644
+--- a/src/services/student-advice.js
++++ b/src/services/student-advice.js
+@@ -116,6 +116,8 @@ export const MIDTERM_NOTE = 'Your midterm grade is not in yet, so this estimate
+ export const UNLINKED_MESSAGE =
+   'Your account is not linked to a student record yet. Ask your adviser or admin.';
+ export const NO_PREDICTION_MESSAGE = 'Your adviser has not saved your grades yet.';
++export const NOT_IN_CLASS_MESSAGE =
++  'You are not in a class right now. If you think this is a mistake, ask your adviser.';
+ 
+ export function studentNumbers(record) {
+   return FEATURES.filter((f) => STUDENT_NUMBER_FEATURES.includes(f.name)).map((f) => {
+diff --git a/tests/integration/admin-overview.test.js b/tests/integration/admin-overview.test.js
+index e9a93cc..0e1c834 100644
+--- a/tests/integration/admin-overview.test.js
++++ b/tests/integration/admin-overview.test.js
+@@ -3,6 +3,7 @@ import { insertPrediction, insertSection, insertStudent, insertTerm } from '../h
+ import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
+ import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
+ import { insertActiveModel } from '../helpers/model.js';
++import { SUBJECT } from '../../src/ml/subject.js';
+ 
+ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
+   let pool;
+@@ -35,6 +36,10 @@ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
+     }
+   });
+ 
++  it('names the subject the results are for', async () => {
++    expect((await overview()).subject).toEqual({ code: SUBJECT.code, name: SUBJECT.name });
++  });
++
+   it('counts accounts by role, inactive ones apart, and temporary passwords', async () => {
+     await insertUser(pool, { role: 'adviser' });
+     await insertUser(pool, { role: 'adviser', isActive: false, mustChangePassword: true });
+diff --git a/tests/integration/adviser-followups.test.js b/tests/integration/adviser-followups.test.js
+index ab9ae41..2a9a6a3 100644
+--- a/tests/integration/adviser-followups.test.js
++++ b/tests/integration/adviser-followups.test.js
+@@ -127,6 +127,49 @@ describe.skipIf(!hasTestDb)('adviser: follow-up log', () => {
+     expect((await saved())[0].status).toBe('open');
+   });
+ 
++  it("does not show another adviser's notes when a removed student is taken on by someone else", async () => {
++    await add({ notes: 'First adviser note.' });
++    const second = await insertUser(pool, { role: 'adviser' });
++    const secondSection = await insertSection(pool, {
++      code: 'BSIT-3B',
++      adviserId: second.id,
++      termId,
++    });
++    await pool.query('UPDATE students SET section_id = $1 WHERE id = $2', [
++      secondSection,
++      student.id,
++    ]);
++    const other = await loggedInClient(app, second);
++
++    expect((await other.get(url())).body.followups).toEqual([]);
++    await other.post(url(), { notes: 'Second adviser note.' });
++    const seen = (await other.get(url())).body.followups.map((f) => f.notes);
++    expect(seen).toEqual(['Second adviser note.']);
++    // Both notes are still saved; each adviser only reads their own.
++    expect((await saved()).map((r) => r.notes)).toEqual([
++      'First adviser note.',
++      'Second adviser note.',
++    ]);
++  });
++
++  it("will not change another adviser's note", async () => {
++    const { id } = (await add({ notes: 'Mine.' })).body.followup;
++    const second = await insertUser(pool, { role: 'adviser' });
++    const secondSection = await insertSection(pool, {
++      code: 'BSIT-3B',
++      adviserId: second.id,
++      termId,
++    });
++    await pool.query('UPDATE students SET section_id = $1 WHERE id = $2', [
++      secondSection,
++      student.id,
++    ]);
++    const other = await loggedInClient(app, second);
++
++    expect((await other.patch(`${url()}/${id}`, { status: 'done' })).status).toBe(404);
++    expect((await saved())[0].status).toBe('open');
++  });
++
+   it('logs who added a note without copying the note into the log', async () => {
+     await add({ notes: 'Private words.' });
+     const { rows } = await pool.query(`SELECT * FROM audit_logs WHERE action = 'followup_add'`);
+diff --git a/tests/integration/student-status.test.js b/tests/integration/student-status.test.js
+index 264eae0..7dd73f4 100644
+--- a/tests/integration/student-status.test.js
++++ b/tests/integration/student-status.test.js
+@@ -4,6 +4,7 @@ import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
+ import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
+ import {
+   MIDTERM_NOTE,
++  NOT_IN_CLASS_MESSAGE,
+   NO_PREDICTION_MESSAGE,
+   PROTOTYPE_NOTE,
+   UNLINKED_MESSAGE,
+@@ -62,6 +63,19 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
+     expect(res.body.error).toMatchObject({ code: 'NOT_LINKED', message: UNLINKED_MESSAGE });
+   });
+ 
++  it('tells a student who was removed from the class that they are not in a class right now', async () => {
++    const { record, client } = await linkedStudent({
++      prediction: { riskLevel: 'At-Risk', factors: [worseReason('quiz_avg')], atRisk: 0.9 },
++    });
++    await pool.query('UPDATE students SET section_id = NULL WHERE id = $1', [record.id]);
++
++    const res = await status(client);
++
++    expect(res.status).toBe(404);
++    expect(res.body.error).toMatchObject({ code: 'NOT_IN_CLASS', message: NOT_IN_CLASS_MESSAGE });
++    expect(JSON.stringify(res.body)).not.toContain('Needs attention');
++  });
++
+   it('tells a linked student with no score that grades are not saved yet', async () => {
+     const { client } = await linkedStudent();
+     const res = await status(client);

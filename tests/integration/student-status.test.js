@@ -4,6 +4,7 @@ import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
 import {
   MIDTERM_NOTE,
+  NOT_IN_CLASS_MESSAGE,
   NO_PREDICTION_MESSAGE,
   PROTOTYPE_NOTE,
   UNLINKED_MESSAGE,
@@ -60,6 +61,19 @@ describe.skipIf(!hasTestDb)('GET /api/student/status', () => {
     const res = await status(client);
     expect(res.status).toBe(404);
     expect(res.body.error).toMatchObject({ code: 'NOT_LINKED', message: UNLINKED_MESSAGE });
+  });
+
+  it('tells a student who was removed from the class that they are not in a class right now', async () => {
+    const { record, client } = await linkedStudent({
+      prediction: { riskLevel: 'At-Risk', factors: [worseReason('quiz_avg')], atRisk: 0.9 },
+    });
+    await pool.query('UPDATE students SET section_id = NULL WHERE id = $1', [record.id]);
+
+    const res = await status(client);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatchObject({ code: 'NOT_IN_CLASS', message: NOT_IN_CLASS_MESSAGE });
+    expect(JSON.stringify(res.body)).not.toContain('Needs attention');
   });
 
   it('tells a linked student with no score that grades are not saved yet', async () => {

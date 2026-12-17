@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { initLayout } from '../layout.js';
 import { el } from '../ui.js';
 import { LEVELS, day, riskBadge } from './risk.js';
+import { showSubject } from './subject.js';
 
 const area = document.getElementById('overview');
 const count = new Intl.NumberFormat('en-PH');
@@ -141,6 +142,7 @@ function modelCard({ model }) {
 async function load() {
   try {
     const data = await api.get('/api/admin/overview');
+    showSubject(data.subject);
     if (data.term) {
       document.getElementById('term').textContent =
         `${data.term.semester} semester, ${data.term.schoolYear}`;

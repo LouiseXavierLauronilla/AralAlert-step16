@@ -127,6 +127,49 @@ describe.skipIf(!hasTestDb)('adviser: follow-up log', () => {
     expect((await saved())[0].status).toBe('open');
   });
 
+  it("does not show another adviser's notes when a removed student is taken on by someone else", async () => {
+    await add({ notes: 'First adviser note.' });
+    const second = await insertUser(pool, { role: 'adviser' });
+    const secondSection = await insertSection(pool, {
+      code: 'BSIT-3B',
+      adviserId: second.id,
+      termId,
+    });
+    await pool.query('UPDATE students SET section_id = $1 WHERE id = $2', [
+      secondSection,
+      student.id,
+    ]);
+    const other = await loggedInClient(app, second);
+
+    expect((await other.get(url())).body.followups).toEqual([]);
+    await other.post(url(), { notes: 'Second adviser note.' });
+    const seen = (await other.get(url())).body.followups.map((f) => f.notes);
+    expect(seen).toEqual(['Second adviser note.']);
+    // Both notes are still saved; each adviser only reads their own.
+    expect((await saved()).map((r) => r.notes)).toEqual([
+      'First adviser note.',
+      'Second adviser note.',
+    ]);
+  });
+
+  it("will not change another adviser's note", async () => {
+    const { id } = (await add({ notes: 'Mine.' })).body.followup;
+    const second = await insertUser(pool, { role: 'adviser' });
+    const secondSection = await insertSection(pool, {
+      code: 'BSIT-3B',
+      adviserId: second.id,
+      termId,
+    });
+    await pool.query('UPDATE students SET section_id = $1 WHERE id = $2', [
+      secondSection,
+      student.id,
+    ]);
+    const other = await loggedInClient(app, second);
+
+    expect((await other.patch(`${url()}/${id}`, { status: 'done' })).status).toBe(404);
+    expect((await saved())[0].status).toBe('open');
+  });
+
   it('logs who added a note without copying the note into the log', async () => {
     await add({ notes: 'Private words.' });
     const { rows } = await pool.query(`SELECT * FROM audit_logs WHERE action = 'followup_add'`);

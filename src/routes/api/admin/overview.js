@@ -1,6 +1,7 @@
 // The admin's dashboard: totals only. No query here selects a student's name or number.
 
 import { Router } from 'express';
+import { SUBJECT } from '../../../ml/subject.js';
 import { RISK_LEVELS } from '../../../ml/config.js';
 import { ROLES } from '../../../auth/roles.js';
 
@@ -91,6 +92,7 @@ export function createOverviewRouter({ pool }) {
     );
 
     res.json({
+      subject: { code: SUBJECT.code, name: SUBJECT.name },
       accounts: accountTotals(accounts, unlinked[0].unlinked),
       term: terms[0] ? { schoolYear: terms[0].school_year, semester: terms[0].semester } : null,
       sections,

@@ -65,11 +65,15 @@ export function createFollowupsRouter({ pool, audit }) {
       ip: req.ip,
     });
 
+  // A note belongs to the adviser who wrote it. A student can move to another adviser
+  // (removed by one import, imported by another), and the new adviser must not read
+  // or change the first adviser's notes.
   router.get(path, async (req, res) => {
     const student = await findOwnStudent(pool, req.params.id, req.user.id);
     const { rows } = await pool.query(
-      `${SELECT} WHERE i.student_id = $1 ORDER BY i.created_at DESC, i.id DESC`,
-      [student.id],
+      `${SELECT} WHERE i.student_id = $1 AND i.adviser_id = $2
+       ORDER BY i.created_at DESC, i.id DESC`,
+      [student.id, req.user.id],
     );
     res.json({ followups: rows });
   });
@@ -95,8 +99,8 @@ export function createFollowupsRouter({ pool, audit }) {
     const body = parseBody(statusSchema, req.body);
     const { rowCount } = await pool.query(
       `UPDATE interventions SET status = $1, updated_at = now()
-       WHERE id = $2 AND student_id = $3`,
-      [body.status, followupId, student.id],
+       WHERE id = $2 AND student_id = $3 AND adviser_id = $4`,
+      [body.status, followupId, student.id, req.user.id],
     );
     if (rowCount === 0) throw notFound();
     const followup = await one(followupId);

@@ -8,13 +8,14 @@
 import { Router } from 'express';
 import { AppError } from '../../../middleware/errors.js';
 import {
+  NOT_IN_CLASS_MESSAGE,
   NO_PREDICTION_MESSAGE,
   UNLINKED_MESSAGE,
   studentStatus,
 } from '../../../services/student-advice.js';
 
 const STATUS_SQL = `
-  SELECT p.risk_level, p.top_factors, p.created_at,
+  SELECT s.section_id, p.risk_level, p.top_factors, p.created_at,
          r.attendance_rate, r.prelim_grade, r.midterm_grade, r.quiz_avg, r.activity_avg,
          t.school_year, t.semester
   FROM students s
@@ -36,6 +37,8 @@ export function createStudentStatusRouter({ pool }) {
   router.get('/status', async (req, res) => {
     const row = (await pool.query(STATUS_SQL, [req.user.id])).rows[0];
     if (!row) throw new AppError(404, 'NOT_LINKED', UNLINKED_MESSAGE);
+    // Removed from the class by a re-import: do not keep showing the old estimate.
+    if (row.section_id === null) throw new AppError(404, 'NOT_IN_CLASS', NOT_IN_CLASS_MESSAGE);
     if (!row.risk_level) throw new AppError(404, 'NO_PREDICTION', NO_PREDICTION_MESSAGE);
 
     res.json(

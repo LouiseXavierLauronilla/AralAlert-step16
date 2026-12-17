@@ -3,6 +3,7 @@ import { insertPrediction, insertSection, insertStudent, insertTerm } from '../h
 import { createTestPool, hasTestDb, resetData } from '../helpers/db.js';
 import { createTestApp, insertUser, loggedInClient, newClient } from '../helpers/app.js';
 import { insertActiveModel } from '../helpers/model.js';
+import { SUBJECT } from '../../src/ml/subject.js';
 
 describe.skipIf(!hasTestDb)('admin: overview totals', () => {
   let pool;
@@ -33,6 +34,10 @@ describe.skipIf(!hasTestDb)('admin: overview totals', () => {
       const other = await loggedInClient(app, await insertUser(pool, { role }));
       expect((await other.get('/api/admin/overview')).status, role).toBe(403);
     }
+  });
+
+  it('names the subject the results are for', async () => {
+    expect((await overview()).subject).toEqual({ code: SUBJECT.code, name: SUBJECT.name });
   });
 
   it('counts accounts by role, inactive ones apart, and temporary passwords', async () => {
