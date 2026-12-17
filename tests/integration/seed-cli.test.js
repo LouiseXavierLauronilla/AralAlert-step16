@@ -61,7 +61,7 @@ describe.skipIf(!hasTestDb)('npm run seed against PostgreSQL', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toMatch(/admin account:\s+created/);
     expect(result.stdout).toMatch(/students:\s+80 created/);
-    expect(result.stdout).toMatch(/model:\s+version 2 created/);
+    expect(result.stdout).toMatch(/model:\s+version 3 created/);
     expect(result.stdout).toContain('admin@aralalert.test');
     expect(result.stdout + result.stderr).not.toContain(ADMIN_PASSWORD);
     expect(result.stdout + result.stderr).not.toContain(DEMO_PASSWORD);
@@ -78,8 +78,8 @@ describe.skipIf(!hasTestDb)('npm run seed against PostgreSQL', () => {
     });
     const result = runSeed(env);
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toMatch(/model:\s+version 2 created/);
-    expect(result.stdout).toMatch(/active model:\s+now version 2 \(was version 1\)/);
+    expect(result.stdout).toMatch(/model:\s+version 3 created/);
+    expect(result.stdout).toMatch(/active model:\s+now version 3 \(was version 1\)/);
     expect(result.stdout).toMatch(/predictions:\s+80 scored/);
   });
 

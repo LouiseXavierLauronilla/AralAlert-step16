@@ -1,0 +1,77 @@
+AralAlert model v3 (RandomForest), trained 2026-12-17T06:34:01.057Z
+Subject: CC 316 Applications Development and Emerging Technologies (lecture subject)
+  Status: Sample grading system, not CTU’s official grading rules
+  Grading: Quizzes 30%, Graded oral recitation 20%, Projects, assignments, final reports 10%, Term examination 40%
+  Assumptions:
+    - The grading parts and the percentage-to-grade table are a sample grading system modeled on lecture-subject grading. They are not CTU’s official rules.
+    - The table skips 94%; we treat it as 1.6.
+    - The mix of final grades (Excellent 10%, Good 35%, Average 40%, At-Risk 15%) is our assumption, not a count from a real class.
+    - The students and their behavior are invented.
+Dataset: synthetic-cc316-v2.csv, 2020 rows read, 20 duplicates removed, 1599 train / 401 test
+
+Grid search (5-fold stratified cross-validation, macro F1):
+  nEstimators=50 maxFeatures=0.5 maxDepth=8          0.833 ± 0.022
+  nEstimators=100 maxFeatures=0.5 maxDepth=8         0.832 ± 0.022
+  nEstimators=200 maxFeatures=0.5 maxDepth=8         0.829 ± 0.022
+  nEstimators=200 maxFeatures=0.8 maxDepth=12        0.827 ± 0.019
+  nEstimators=200 maxFeatures=0.5 maxDepth=12        0.827 ± 0.015
+  nEstimators=50 maxFeatures=0.5 maxDepth=12         0.827 ± 0.020
+  nEstimators=200 maxFeatures=0.8 maxDepth=8         0.827 ± 0.023
+  nEstimators=100 maxFeatures=0.8 maxDepth=8         0.826 ± 0.025
+  nEstimators=100 maxFeatures=0.5 maxDepth=12        0.826 ± 0.016
+  nEstimators=100 maxFeatures=0.8 maxDepth=12        0.823 ± 0.021
+  nEstimators=50 maxFeatures=0.8 maxDepth=8          0.822 ± 0.025
+  nEstimators=50 maxFeatures=0.8 maxDepth=12         0.811 ± 0.018
+Chosen: nEstimators=50 maxFeatures=0.5 maxDepth=8 (cross-validation macro F1 0.833 ± 0.022)
+At-Risk threshold: 0.5 (flag At-Risk when at least this share of trees vote At-Risk; chosen on cross-validation)
+  0.50: At-Risk recall 0.909, macro F1 0.834  <- chosen
+  0.45: At-Risk recall 0.920, macro F1 0.835
+  0.40: At-Risk recall 0.924, macro F1 0.836
+  0.35: At-Risk recall 0.932, macro F1 0.834
+  0.30: At-Risk recall 0.935, macro F1 0.828
+  0.25: At-Risk recall 0.935, macro F1 0.826
+
+Random Forest on the 20% test set:
+  Risk level   Precision   Recall      F1   Rows
+  Excellent        0.827    0.935   0.878     46
+  Good             0.838    0.852   0.845    128
+  Average          0.884    0.851   0.867    161
+  At-Risk          0.906    0.879   0.892     66
+  Accuracy 86.5%, macro F1 0.870
+
+Confusion matrix (rows are the true level):
+  true \ predicted    Excellen      Good   Average   At-Risk
+  Excellent                 43         3         0         0
+  Good                       9       109        10         0
+  Average                    0        18       137         6
+  At-Risk                    0         0         8        58
+
+Logistic Regression baseline on the same test set (At-Risk threshold 0.5, tuned the same way):
+  Risk level   Precision   Recall      F1   Rows
+  Excellent        0.818    0.783   0.800     46
+  Good             0.809    0.891   0.848    128
+  Average          0.892    0.870   0.881    161
+  At-Risk          0.932    0.833   0.880     66
+  Accuracy 86.0%, macro F1 0.852
+  Cross-validation macro F1 0.817 ± 0.025
+
+Algorithm comparison (same folds and 20% test set):
+  Algorithm              CV macro F1  Test macro F1  Accuracy  At-Risk recall
+  Random Forest                0.833          0.870     86.5%           87.9%
+  Decision Tree                0.800          0.835     84.0%           83.3%
+  Logistic Regression          0.817          0.852     86.0%           83.3%
+
+Feature importance (drop in macro F1 when the feature is shuffled):
+  prelim_grade         0.207 ± 0.030
+  midterm_grade        0.205 ± 0.013
+  quiz_avg             0.042 ± 0.009
+  attendance_rate      0.033 ± 0.012
+  activity_avg         0.025 ± 0.004
+  prev_gwa             0.022 ± 0.003
+  participation        0.016 ± 0.002
+  study_hours_week     0.009 ± 0.002
+
+Quality targets:
+  Macro F1 >= 0.80: met (0.870)
+  At-Risk recall >= 0.85: met (0.879)
+  Beats the baseline: yes (macro F1 difference 0.018)

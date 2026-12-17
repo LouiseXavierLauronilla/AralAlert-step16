@@ -6,10 +6,9 @@
 // made-up class. To build the system for another subject, change this file and
 // retrain (npm run generate-data, then npm run train).
 //
-// Every rule below came from notes the team collected about the CTU Student
-// Handbook 2024 (the lecture-subject grading composition and the transmutation
-// table). We have not checked them against the handbook or the subject's
-// syllabus yet, so they are marked "to be confirmed" wherever they are shown.
+// The grading system below is a SAMPLE the team made up, modeled on how lecture
+// subjects are graded. It is not CTU's official grading rules, so it is labeled
+// "sample grading system" wherever it is shown.
 
 import { gradeToRisk } from './config.js';
 
@@ -17,10 +16,10 @@ export const SUBJECT = {
   code: 'CC 316',
   name: 'Applications Development and Emerging Technologies',
   type: 'lecture',
-  status: 'Grading rules to be confirmed against the syllabus and the class record',
+  status: 'Sample grading system, not CTU’s official grading rules',
 };
 
-// CTU grading composition for lecture subjects. The weights add up to 1.
+// Sample grading composition for a lecture subject. The weights add up to 1.
 export const GRADING_PARTS = [
   { key: 'quizzes', label: 'Quizzes', weight: 0.3 },
   { key: 'recitation', label: 'Graded oral recitation', weight: 0.2 },
@@ -73,7 +72,7 @@ export const GRADE_MIX = {
 
 // Printed in the training report so nobody mistakes these settings for facts.
 export const ASSUMPTIONS = [
-  'The grading parts and the percentage-to-grade table come from the team’s notes on the CTU Student Handbook 2024 and are to be confirmed.',
+  'The grading parts and the percentage-to-grade table are a sample grading system modeled on lecture-subject grading. They are not CTU’s official rules.',
   'The table skips 94%; we treat it as 1.6.',
   `The mix of final grades (${Object.entries(GRADE_MIX)
     .map(([level, share]) => `${level} ${Math.round(share * 100)}%`)

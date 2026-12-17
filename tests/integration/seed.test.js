@@ -278,14 +278,14 @@ describe.skipIf(!hasTestDb)('seed', () => {
     const activeVersions = async () =>
       (await pool.query('SELECT version FROM model_versions WHERE is_active')).rows;
 
-    it('is version 2, stored whole, active, with its report numbers, and loads again', async () => {
+    it('is version 3, stored whole, active, with its report numbers, and loads again', async () => {
       const summary = await seed(pool, options);
-      expect(summary).toMatchObject({ model: 'created', modelVersion: 2, modelSwitchedFrom: null });
+      expect(summary).toMatchObject({ model: 'created', modelVersion: 3, modelSwitchedFrom: null });
       const { rows } = await pool.query('SELECT * FROM model_versions');
       expect(rows).toHaveLength(1);
       const row = rows[0];
       expect(row).toMatchObject({
-        version: 2,
+        version: 3,
         algorithm: 'RandomForest',
         is_active: true,
         dataset_name: 'synthetic-cc316-v2.csv',
@@ -298,7 +298,7 @@ describe.skipIf(!hasTestDb)('seed', () => {
       expect(row.params).toMatchObject({ nEstimators: 50 });
       expect(row.preprocess_json).toHaveProperty('medians');
       const model = loadModel(row.model_json);
-      expect(model.version).toBe(2);
+      expect(model.version).toBe(3);
       expect(row.model_json.subject.code).toBe('CC 316');
     });
 
@@ -313,13 +313,13 @@ describe.skipIf(!hasTestDb)('seed', () => {
       expect(summary.modelSwitchedFrom).toBeNull();
     });
 
-    it('takes over from an older active model, so a database seeded with v1 ends up on v2', async () => {
+    it('takes over from an older active model, so a database seeded with v1 ends up on v3', async () => {
       await seed(pool, { ...options, modelPath: MODEL_V1 });
       expect(await activeVersions()).toEqual([{ version: 1 }]);
 
       const summary = await seed(pool, options);
-      expect(await activeVersions()).toEqual([{ version: 2 }]);
-      expect(summary).toMatchObject({ model: 'created', modelVersion: 2, modelSwitchedFrom: 1 });
+      expect(await activeVersions()).toEqual([{ version: 3 }]);
+      expect(summary).toMatchObject({ model: 'created', modelVersion: 3, modelSwitchedFrom: 1 });
       // v1 stays stored, because earlier predictions point at it.
       expect(await count('model_versions')).toBe(2);
     });
@@ -329,13 +329,13 @@ describe.skipIf(!hasTestDb)('seed', () => {
       await seed(pool, options);
       const again = await seed(pool, options);
       expect(again).toMatchObject({ model: 'exists', modelSwitchedFrom: null });
-      expect(await activeVersions()).toEqual([{ version: 2 }]);
+      expect(await activeVersions()).toEqual([{ version: 3 }]);
     });
 
     it('never goes back to an older model', async () => {
       await seed(pool, options);
       const summary = await seed(pool, { ...options, modelPath: MODEL_V1 });
-      expect(await activeVersions()).toEqual([{ version: 2 }]);
+      expect(await activeVersions()).toEqual([{ version: 3 }]);
       expect(summary.modelSwitchedFrom).toBeNull();
     });
   });

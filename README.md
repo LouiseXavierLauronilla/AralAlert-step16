@@ -60,7 +60,7 @@ npm install
 cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
 # edit .env: DATABASE_URL, SESSION_SECRET, ADMIN_INITIAL_PASSWORD (keep NODE_ENV=development)
 npm run db:migrate      # creates the tables (safe to run again)
-npm run seed            # admin, demo accounts, 80 made-up students, model v2 (safe to run again)
+npm run seed            # admin, demo accounts, 80 made-up students, model v3 (safe to run again)
 npm run dev             # http://localhost:3000
 ```
 
@@ -102,7 +102,7 @@ secure cookie doing its job. For work on your own computer, use `NODE_ENV=develo
 
 **AI model.** A Random Forest classifier written by us in `src/ml/` (no AI library, no outside
 service). Input: eight class-record values. Output: a risk level (Excellent, Good, Average or
-At-Risk) and a probability for each level. The trained model is the file `models/model-v2.json`,
+At-Risk) and a probability for each level. The trained model is the file `models/model-v3.json`,
 which the server loads at startup. A Logistic Regression written by us is the baseline it is
 compared with.
 
@@ -168,11 +168,11 @@ service.
 | `npm run lint`          | Runs ESLint, Stylelint and html-validate                            |
 | `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted) |
 | `npm run generate-data` | Makes `data/synthetic-cc316-v2.csv` (2,000 made-up CC 316 students) |
-| `npm run train`         | Trains model v2, prints the report, saves `models/model-v2.json`    |
+| `npm run train`         | Trains model v3, prints the report, saves `models/model-v3.json`    |
 | `npm run predict`       | Predicts one student from the command line (see "Try the model")    |
 | `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)        |
 | `npm run db:migrate`    | Applies the SQL files in `db/migrations/` that have not run yet     |
-| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v2     |
+| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v3     |
 
 ## The AI model
 
@@ -196,8 +196,8 @@ Everything in `src/ml/` is our own code, with no AI library and no outside AI se
 
 `npm run train` runs 5-fold cross-validation over 12 forest settings (about a minute and a half),
 then scores the chosen forest and the baseline on a 20% test set that training never sees. Add
-`-- --reuse models/model-v2.json` to skip the grid search and reuse that model's settings. The
-server loads `models/model-v2.json` at startup and refuses to start without it.
+`-- --reuse models/model-v3.json` to skip the grid search and reuse that model's settings. The
+server loads `models/model-v3.json` at startup and refuses to start without it.
 
 Results for model v1 (full report in `models/model-v1.report.txt`):
 
@@ -214,13 +214,13 @@ set to close it, since that would make the test score meaningless. Early-term an
 far the strongest signals. The forest beats the baseline on macro F1 by only 0.012, and the
 baseline has slightly higher At-Risk recall on the test set; we report both as they are.
 
-### Revision in progress: model v2 for one subject
+### Revision in progress: model v3 for one subject
 
-Our teacher asked us to build the system for one subject instead of a general class. Model v2 is
+Our teacher asked us to build the system for one subject instead of a general class. Model v3 is
 for **CC 316 Applications Development and Emerging Technologies** (a lecture subject). The subject,
 its grading parts, the percentage-to-grade table and the assumed mix of grades are in
-`src/ml/subject.js`, and the model file records them. The grading rules come from our notes on the
-CTU Student Handbook and are still **to be confirmed** against the syllabus and the class record.
+`src/ml/subject.js`, and the model file records them. The grading system is a **sample** we made up, modeled
+on lecture-subject grading. It is not CTU's official grading rules, and the report pages say so.
 
 `npm run generate-data` builds each made-up student from a final percentage, splits it into the
 four grading parts (quizzes 30%, recitation 20%, projects 10%, term exam 40%), and derives the
@@ -228,10 +228,10 @@ eight inputs from the parts and the final percentage. The label comes from the t
 over the inputs. The "prelim grade" input is now the **early-term grade**: the running grade from
 quizzes, recitation and projects recorded before the midterm exam.
 
-Results for model v2 on the made-up CC 316 data (`models/model-v2.report.txt`): macro F1 0.870 and
+Results for model v3 on the made-up CC 316 data (`models/model-v3.report.txt`): macro F1 0.870 and
 At-Risk recall 0.879 on the test set, accuracy 86.5%, against 0.852 macro F1 for the baseline. These
 numbers come from invented students, so they show the pipeline works. They do not say how well the
-system would do on a real class. The running app uses model v2; running `npm run seed` once on a database that has model v1 makes v2 the active model.
+system would do on a real class. The running app uses model v3; running `npm run seed` once on a database that has an older model makes v3 the active model.
 
 **UCI cross-check.** Download "Student Performance" from
 [UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put

@@ -2,11 +2,11 @@
 //
 // Usage:
 //   npm run train
-//   node scripts/train.js --data data/synthetic-cc316-v2.csv --out models/model-v2.json --version 2
-//   node scripts/train.js --reuse models/model-v2.json   (skip the grid search, reuse its settings)
+//   node scripts/train.js --data data/synthetic-cc316-v2.csv --out models/model-v3.json --version 3
+//   node scripts/train.js --reuse models/model-v3.json   (skip the grid search, reuse its settings)
 //
 // Model v1 (data/synthetic-v1.csv, no subject) is kept as it was; the defaults here
-// build model v2 for the one subject in src/ml/subject.js, so running this by
+// build the newest model for the one subject in src/ml/subject.js, so running this by
 // accident cannot overwrite v1.
 
 import { createHash } from 'node:crypto';
@@ -137,8 +137,8 @@ function main() {
   const { values } = parseArgs({
     options: {
       data: { type: 'string', default: 'data/synthetic-cc316-v2.csv' },
-      out: { type: 'string', default: 'models/model-v2.json' },
-      version: { type: 'string', default: '2' },
+      out: { type: 'string', default: 'models/model-v3.json' },
+      version: { type: 'string', default: '3' },
       seed: { type: 'string', default: '2026' },
       reuse: { type: 'string' },
     },

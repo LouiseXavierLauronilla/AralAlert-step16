@@ -69,7 +69,7 @@ describe.skipIf(!hasTestDb)('adviser: import class records', () => {
       expect(res.body.section).toMatchObject({ code: 'BSIT-3C', created: true });
       expect(res.body.students).toEqual({ total: 3, created: 3, updated: 0, removed: 0 });
       expect(res.body.subject).toEqual({ code: SUBJECT.code, name: SUBJECT.name });
-      expect(res.body.modelVersion).toBe(2);
+      expect(res.body.modelVersion).toBe(3);
       const byRisk = res.body.byRisk;
       expect(Object.values(byRisk).reduce((a, b) => a + b, 0)).toBe(3);
       expect(byRisk['At-Risk']).toBeGreaterThanOrEqual(1);

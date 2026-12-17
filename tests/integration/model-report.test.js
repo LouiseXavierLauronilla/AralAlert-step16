@@ -30,12 +30,12 @@ describe.skipIf(!hasTestDb)('model report', () => {
     const res = await (await as(role)).get('/api/model/report');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      version: 2,
+      version: 3,
       synthetic: true,
       dataset: { name: 'synthetic-cc316-v2.csv', rows: 2000, trainRows: 1599, testRows: 401 },
       labels: ['Excellent', 'Good', 'Average', 'At-Risk'],
     });
-    // The numbers in models/model-v2.report.txt.
+    // The numbers in models/model-v3.report.txt.
     expect(res.body.test.macroF1).toBeCloseTo(0.87, 3);
     expect(res.body.targets.atRiskRecall).toMatchObject({ target: 0.85, met: true });
     expect(res.body.baseline.macroF1).toBeCloseTo(0.852, 3);
@@ -68,7 +68,7 @@ describe.skipIf(!hasTestDb)('model report', () => {
     expect(res.body.subject).toMatchObject({
       code: 'CC 316',
       name: 'Applications Development and Emerging Technologies',
-      status: expect.stringMatching(/to be confirmed/i),
+      status: expect.stringMatching(/sample grading system/i),
     });
     expect(res.body.subject.gradingParts.map((p) => p.label)).toEqual([
       'Quizzes',

@@ -17,8 +17,9 @@ describe('SUBJECT', () => {
     expect(SUBJECT.type).toBe('lecture');
   });
 
-  it('says plainly that the grading rules still need to be confirmed', () => {
-    expect(SUBJECT.status).toMatch(/to be confirmed/i);
+  it('says plainly that the grading system is a sample and not the official CTU rules', () => {
+    expect(SUBJECT.status).toMatch(/sample grading system/i);
+    expect(SUBJECT.status).toMatch(/not CTU’s official/i);
     expect(ASSUMPTIONS.length).toBeGreaterThan(0);
   });
 });

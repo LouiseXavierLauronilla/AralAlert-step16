@@ -65,9 +65,10 @@ describe('formatReport', () => {
     expect(report).toContain('attendance_rate');
   });
 
-  it('names the subject the model is for and says its rules are still to be confirmed', () => {
+  it('names the subject the model is for and says its grading system is a sample', () => {
     expect(report).toContain('Subject: CC 316 Applications Development and Emerging Technologies');
-    expect(report).toMatch(/to be confirmed/i);
+    expect(report).toMatch(/sample grading system/i);
+    expect(report).toMatch(/not CTU’s official/i);
   });
 
   it('lists the assumptions behind the made-up data', () => {

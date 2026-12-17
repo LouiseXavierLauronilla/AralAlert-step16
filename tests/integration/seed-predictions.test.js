@@ -82,7 +82,7 @@ describe.skipIf(!hasTestDb)('seed: scored demo students', () => {
       expect(summary.predictions).toBe(80);
       expect(await versionsUsed()).toEqual([
         { version: 1, n: 80 },
-        { version: 2, n: 80 },
+        { version: 3, n: 80 },
       ]);
 
       // The newest prediction of every student is from the active model, which is what the worklist shows.
@@ -102,7 +102,7 @@ describe.skipIf(!hasTestDb)('seed: scored demo students', () => {
       expect(third.predictions).toBe(0);
       expect(await versionsUsed()).toEqual([
         { version: 1, n: 80 },
-        { version: 2, n: 80 },
+        { version: 3, n: 80 },
       ]);
     });
 
