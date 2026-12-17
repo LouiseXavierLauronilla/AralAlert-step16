@@ -1,4 +1,4 @@
-// Adviser: choose a subject, a section and a CSV file, upload it, and show
+// Adviser: pick a section and a CSV file for the one subject of the system, upload it, and show
 // either the scored summary or every problem by line and column. A second
 // upload of the same class is a sync: missing students are removed only after
 // the adviser confirms.
@@ -12,6 +12,7 @@ const form = document.getElementById('import-form');
 const result = document.getElementById('result');
 const datalist = document.getElementById('my-sections');
 const subjectInput = document.getElementById('subjectCode');
+const subjectName = document.getElementById('subject-name');
 const subjectHint = document.getElementById('subject-hint');
 const sectionInput = document.getElementById('sectionCode');
 const programInput = document.getElementById('program');
@@ -156,14 +157,14 @@ function showProblems(error) {
   result.hidden = false;
 }
 
+// The system has one subject, so the field is fixed text. The code still goes to the
+// server in the hidden field, which checks it again. A dropdown can come back when a
+// second subject has its own settings and its own trained model.
 function fillSubject(subject) {
   if (!subject) return;
-  subjectInput.replaceChildren(
-    el('option', { value: '', text: 'Choose' }),
-    el('option', { value: subject.code, text: `${subject.code} ${subject.name}` }),
-  );
   subjectInput.value = subject.code;
-  subjectHint.textContent = `Subject: ${subject.code} ${subject.name}. This model is trained only for this subject.`;
+  subjectName.value = `${subject.code} ${subject.name}`;
+  subjectHint.textContent = 'Fixed. This model is trained only for this subject.';
   showSubject(subject);
 }
 
@@ -173,7 +174,8 @@ async function loadSections() {
     sections = data.sections;
     fillSubject(data.subject);
   } catch {
-    sections = []; // the form still works; the list is only a convenience
+    sections = []; // the section list is only a convenience
+    subjectName.placeholder = 'The subject could not be loaded. Reload the page.';
   }
   datalist.replaceChildren(
     ...sections.map((s) =>
@@ -246,7 +248,6 @@ form.addEventListener('submit', async (event) => {
 
 sectionInput.addEventListener('input', syncSectionFields);
 sectionInput.addEventListener('change', syncSectionFields);
-subjectInput.addEventListener('change', syncSectionFields);
 
 await initLayout();
 await loadSections();

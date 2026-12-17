@@ -100,3 +100,10 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* The subject is fixed text: it looks like a field but is plainly not editable. */
+.import-form input[readonly] {
+  background: var(--paper-ruled);
+  color: var(--ink);
+  cursor: default;
+}
