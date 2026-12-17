@@ -12,6 +12,7 @@ const green = (text) => paint(32, text);
 const red = (text) => paint(31, text);
 const gray = (text) => paint(90, text);
 const blue = (text) => paint(34, text);
+const yellow = (text) => paint(33, text);
 
 const write = (line = '') => process.stdout.write(`${line}\n`);
 
@@ -65,8 +66,35 @@ export default class NodeStyleReporter {
 
   onTestRunEnd(testModules, unhandledErrors, reason) {
     let suites = 0;
+    const seenErrors = new Set();
     for (const testModule of testModules) {
       suites += [...testModule.children.allSuites()].length;
+
+      for (const error of testModule.errors?.() ?? []) {
+        if (seenErrors.has(error)) continue;
+        seenErrors.add(error);
+        this.counts.fail += 1;
+        write(`${red('✖')} ${testModule.relativeModuleId ?? testModule.moduleId ?? 'test module'}`);
+        for (const line of String(error.message ?? error)
+          .split('\n')
+          .slice(0, 8)) {
+          write(red(`    ${line}`));
+        }
+      }
+
+      for (const suite of testModule.children.allSuites()) {
+        for (const error of suite.errors?.() ?? []) {
+          if (seenErrors.has(error)) continue;
+          seenErrors.add(error);
+          this.counts.fail += 1;
+          write(`${red('✖')} ${suite.fullName ?? suite.name ?? 'test suite'}`);
+          for (const line of String(error.message ?? error)
+            .split('\n')
+            .slice(0, 8)) {
+            write(red(`    ${line}`));
+          }
+        }
+      }
     }
     const cancelled = reason === 'interrupted' ? 1 : 0;
     const failed = this.counts.fail > 0 || unhandledErrors.length > 0;
@@ -76,6 +104,13 @@ export default class NodeStyleReporter {
     for (const error of unhandledErrors) {
       write(red(`✖ unhandled error: ${error.message ?? error}`));
     }
+    if (this.counts.skipped > 0) {
+      write(
+        yellow(
+          `⚠ ${this.counts.skipped} tests were skipped. If you expected the database tests to run, check TEST_DATABASE_URL.`,
+        ),
+      );
+    }
     write(`${info} tests ${this.counts.tests}`);
     write(`${info} suites ${suites}`);
     write(`${info} pass ${this.counts.pass}`);
@@ -84,5 +119,7 @@ export default class NodeStyleReporter {
     write(`${info} skipped ${this.counts.skipped}`);
     write(`${info} todo ${this.counts.todo}`);
     write(`${info} duration_ms ${(performance.now() - this.startedAt).toFixed(4)}`);
+
+    if (failed) process.exitCode = 1;
   }
 }
