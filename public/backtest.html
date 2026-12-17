@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Back-test - AralAlert</title>
+    <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/pages/risk.css" />
+    <link rel="stylesheet" href="/css/pages/adviser-import.css" />
+    <link rel="stylesheet" href="/css/pages/model-report.css" />
+    <link rel="stylesheet" href="/css/pages/backtest.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the page</a>
+    <header class="site-header" id="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="/">
+          <span class="wordmark-mark" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          AralAlert
+        </a>
+      </div>
+    </header>
+
+    <main class="wrap app-main" id="main">
+      <div class="page-head">
+        <div>
+          <h1>Back-test</h1>
+          <p class="subject-line" id="subject-line"></p>
+          <p>
+            How would the model have done on a past class? Upload a class that includes each
+            student's real final grade. The model scores the inputs, and this page compares what it
+            said with what happened.
+          </p>
+        </div>
+        <a class="button button--quiet" href="/api/model/backtest-template.csv" download
+          >Download the CSV template</a
+        >
+      </div>
+
+      <p class="status-line" id="status" role="status"></p>
+
+      <form id="backtest-form" class="import-form" novalidate>
+        <p class="form-error" role="alert" tabindex="-1" hidden></p>
+        <div class="field">
+          <label for="file">Past class (CSV file)</label>
+          <input id="file" name="file" type="file" accept=".csv,text/csv" required />
+          <p class="field-hint">
+            Columns: attendance_rate, study_hours_week, prelim_grade, midterm_grade (may be blank),
+            quiz_avg, activity_avg, prev_gwa, participation, final_grade (1.00 to 5.00).
+          </p>
+          <p class="field-hint">
+            Leave out names and student numbers. If the file has them, they are not read or kept.
+            The file is scored in memory and never saved.
+          </p>
+          <p class="field-error" id="file-error" hidden></p>
+        </div>
+        <div class="form-actions">
+          <button class="button" type="submit" id="backtest-submit">Run the back-test</button>
+        </div>
+      </form>
+
+      <section id="result" class="result" aria-live="polite" hidden></section>
+    </main>
+    <noscript>
+      <p class="wrap app-main">
+        AralAlert needs JavaScript. Turn it on in your browser and reload.
+      </p>
+    </noscript>
+
+    <script type="module" src="/js/pages/backtest.js"></script>
+  </body>
+</html>

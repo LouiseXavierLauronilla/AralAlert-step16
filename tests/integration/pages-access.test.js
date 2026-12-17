@@ -41,6 +41,7 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       '/adviser/import',
       '/adviser/students/5',
       '/model-report',
+      '/backtest',
       '/student/status',
       '/change-password',
     ])('is sent from %s to the login page, which remembers where they were going', async (path) => {
@@ -68,6 +69,9 @@ describe.skipIf(!hasTestDb)('who may open which page', () => {
       ['admin', '/adviser/import', 403],
       ['admin', '/adviser/students/5', 403],
       ['admin', '/model-report', 200],
+      ['adviser', '/backtest', 200],
+      ['admin', '/backtest', 200],
+      ['student', '/backtest', 403],
       ['student', '/adviser/import', 403],
       ['student', '/model-report', 403],
       ['adviser', '/admin/users', 403],

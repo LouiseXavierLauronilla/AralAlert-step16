@@ -10,11 +10,13 @@ const MENUS = {
     ['Dashboard', '/admin/dashboard'],
     ['Users', '/admin/users'],
     ['Model report', '/model-report'],
+    ['Back-test', '/backtest'],
   ],
   adviser: [
     ['Dashboard', '/adviser/dashboard'],
     ['Import', '/adviser/import'],
     ['Model report', '/model-report'],
+    ['Back-test', '/backtest'],
   ],
   student: [['My status', '/student/status']],
 };

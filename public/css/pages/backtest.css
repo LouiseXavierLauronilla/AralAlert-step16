@@ -1,0 +1,17 @@
+/* Back-test: the scores for an uploaded past class. The tables, banner and
+   self-check marks come from model-report.css. */
+
+.backtest-result h3 {
+  margin-top: var(--space-5);
+  font-size: var(--text-base);
+}
+
+.backtest-result .block + .block {
+  margin-top: var(--space-5);
+}
+
+.warning-list {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding-left: 1.2em;
+}

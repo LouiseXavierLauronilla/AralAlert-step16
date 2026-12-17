@@ -100,7 +100,7 @@ export function makeStudent(level, rng) {
 
 // How many students of each level, from the assumed mix (largest remainder, so
 // the counts add up to exactly `rows`).
-function levelCounts(rows) {
+export function levelCounts(rows) {
   const exact = RISK_LEVELS.map((level) => rows * GRADE_MIX[level]);
   const counts = exact.map(Math.floor);
   const order = exact

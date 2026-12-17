@@ -4,6 +4,7 @@ import { requireLogin, requireRole } from '../../auth/guards.js';
 import { createAdminRouter } from './admin/index.js';
 import { createAdviserRouter } from './adviser/index.js';
 import { createAuthRouter } from './auth.js';
+import { createBacktestRouter } from './backtest.js';
 import { createModelReportRouter } from './model-report.js';
 import { createStudentRouter } from './student/index.js';
 
@@ -31,6 +32,7 @@ export function createApiRouter({ modelInfo, ...auth }) {
     requireLogin(auth.users),
     requireRole('admin', 'adviser'),
     createModelReportRouter(auth),
+    createBacktestRouter(auth),
   );
 
   return router;

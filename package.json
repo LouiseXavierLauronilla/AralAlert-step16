@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate-data": "node scripts/generate-dataset.js",
+    "generate-past-class": "node scripts/generate-past-class.js",
     "train": "node scripts/train.js",
     "predict": "node scripts/predict.js",
     "validate-uci": "node scripts/validate-uci.js",

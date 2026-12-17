@@ -16,7 +16,7 @@ const MAX_NAME = 80;
 const REQUIRED_COLUMNS = [...ID_COLUMNS, ...FEATURES.filter((f) => !f.optional).map((f) => f.name)];
 
 // "Student No", "student-no" and " STUDENT_NO " all mean student_no.
-const normalizeHeader = (name) =>
+export const normalizeHeader = (name) =>
   String(name ?? '')
     .trim()
     .toLowerCase()
@@ -24,7 +24,7 @@ const normalizeHeader = (name) =>
     .replace(/^_+|_+$/g, '');
 
 // (U+FEFF is the invisible mark some programs put at the start of a CSV file.)
-const stripBom = (text) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+export const stripBom = (text) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
 
 const hasControlCharacter = (text) => [...text].some((ch) => ch < ' ' || ch === '\u007f');
 
@@ -36,7 +36,7 @@ function checkText(raw, max) {
   return { value: text };
 }
 
-function checkNumber(raw, feature) {
+export function checkNumber(raw, feature) {
   let text = String(raw ?? '').trim();
   if (feature.unit === '%' && text.endsWith('%')) text = text.slice(0, -1).trim();
   if (text === '') return feature.optional ? { value: null } : { error: 'is required' };
@@ -49,7 +49,7 @@ function checkNumber(raw, feature) {
   return { value };
 }
 
-function readableReason(err) {
+export function readableReason(err) {
   if (err.code === 'CSV_QUOTE_NOT_CLOSED') return 'a quote is opened but never closed';
   if (String(err.code).includes('QUOTE')) return 'a quote is in the wrong place';
   return 'the text is not valid CSV';

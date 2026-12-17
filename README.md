@@ -11,6 +11,7 @@ AI).
 - **User guide with screenshots:** [docs/user-guide.md](docs/user-guide.md)
 - **Demo script and likely questions:** [docs/demo-script.md](docs/demo-script.md)
 - **Model report (in the app):** sign in, then open **Model report**
+- **Back-test (in the app):** sign in as an adviser or admin, then open **Back-test**
 
 ## Try it online (for the instructor)
 
@@ -160,19 +161,20 @@ service.
 
 ## Commands
 
-| Command                 | What it does                                                        |
-| ----------------------- | ------------------------------------------------------------------- |
-| `npm run dev`           | Starts the server and restarts it when a file changes               |
-| `npm start`             | Starts the server the way Render does (does not read `.env`)        |
-| `npm test`              | Runs the unit and integration tests with coverage                   |
-| `npm run lint`          | Runs ESLint, Stylelint and html-validate                            |
-| `npm run format`        | Formats the code with Prettier (CI fails if a file isn't formatted) |
-| `npm run generate-data` | Makes `data/synthetic-cc316-v2.csv` (2,000 made-up CC 316 students) |
-| `npm run train`         | Trains model v3, prints the report, saves `models/model-v3.json`    |
-| `npm run predict`       | Predicts one student from the command line (see "Try the model")    |
-| `npm run validate-uci`  | Cross-checks the model on the public UCI dataset (see below)        |
-| `npm run db:migrate`    | Applies the SQL files in `db/migrations/` that have not run yet     |
-| `npm run seed`          | Adds the admin, demo accounts, 80 made-up students and model v3     |
+| Command                       | What it does                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `npm run dev`                 | Starts the server and restarts it when a file changes                             |
+| `npm start`                   | Starts the server the way Render does (does not read `.env`)                      |
+| `npm test`                    | Runs the unit and integration tests with coverage                                 |
+| `npm run lint`                | Runs ESLint, Stylelint and html-validate                                          |
+| `npm run format`              | Formats the code with Prettier (CI fails if a file isn't formatted)               |
+| `npm run generate-data`       | Makes `data/synthetic-cc316-v2.csv` (2,000 made-up CC 316 students)               |
+| `npm run generate-past-class` | Makes `demo/past-class-backtest.csv`, 120 made-up past students with final grades |
+| `npm run train`               | Trains model v3, prints the report, saves `models/model-v3.json`                  |
+| `npm run predict`             | Predicts one student from the command line (see "Try the model")                  |
+| `npm run validate-uci`        | Cross-checks the model on the public UCI dataset (see below)                      |
+| `npm run db:migrate`          | Applies the SQL files in `db/migrations/` that have not run yet                   |
+| `npm run seed`                | Adds the admin, demo accounts, 80 made-up students and model v3                   |
 
 ## The AI model
 
@@ -232,6 +234,15 @@ Results for model v3 on the made-up CC 316 data (`models/model-v3.report.txt`): 
 At-Risk recall 0.879 on the test set, accuracy 86.5%, against 0.852 macro F1 for the baseline. These
 numbers come from invented students, so they show the pipeline works. They do not say how well the
 system would do on a real class. The running app uses model v3; running `npm run seed` once on a database that has an older model makes v3 the active model.
+
+**Back-test.** The **Back-test** page answers "how would the model have done on a past class?"
+An adviser or admin uploads a CSV with the eight inputs and each student's real `final_grade`
+(`demo/past-class-backtest.csv` is a made-up example; names and student numbers are not needed). The
+model scores the inputs, the final grades become risk levels with the same table the model was trained
+on, and the page shows the confusion matrix, accuracy, macro F1 and At-Risk recall for that class,
+checked against the matrix the same way the Model report is. It is calculated in memory and never
+saved; the audit log keeps only the number of students. When an adviser gives written permission
+for anonymized records, this is how real reliability can be shown without retraining.
 
 **UCI cross-check.** Download "Student Performance" from
 [UCI](https://archive.ics.uci.edu/dataset/320/student+performance) (CC BY 4.0), put

@@ -65,8 +65,9 @@ export function createApp({
       },
     }),
   );
-  // A class file is bigger than any other request, so the import route gets its own limit.
+  // A class file is bigger than any other request, so the import and back-test routes get their own limit.
   app.use('/api/adviser/import', express.json({ limit: '1mb' }));
+  app.use('/api/model/backtest', express.json({ limit: '1mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   for (const dir of ASSET_DIRS) {
